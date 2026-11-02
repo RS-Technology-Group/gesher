@@ -2,7 +2,7 @@
 
 Oct 20, 2026 · @Rodrigo (atualizado 26/10/2026)
 
-O roadmap tem 9 fases, da validação do Bluetooth até o pacote .deb e o beta fechado, cada uma com tarefas, critério de conclusão e riscos. Estado em **26/10/2026 (noite):** Fases 0–7 fechadas no código (mutação 80.41%); Fase 8 com **primeira publicação pinada em `.deb` 0.1.0** validada no host. Contatos PBAP OK; notificações ANCS→GNOME OK; ligações HFP OK; SMS/`SendSms` OK; ícone 7c OK. **Disconnect** suspende sessão + corta BT/HFP (sem auto-reconnect / sem áudio WhatsApp no notebook) até **Connect**. **Tray** StatusNotifierItem (`org.freedesktop.*`) OK: fechar janela → só bandeja; clique reabre. Gates restantes: smoke VM Ubuntu limpo (`docs/vm-smoke.md`), lintian, assinatura GPG/SBOM, revisão externa, beta fechado. Release GitHub `v0.1.0` (`.deb` + SHA256) em curso.
+O roadmap tem 9 fases, da validação do Bluetooth até o pacote .deb e o beta fechado, cada uma com tarefas, critério de conclusão e riscos. Estado em **26/10/2026 (noite):** Fases 0–7 fechadas no código (mutação 80.41%); Fase 8 com **primeira publicação pinada em `.deb` 0.1.0** validada no host. Contatos PBAP OK; notificações ANCS→GNOME OK; ligações HFP OK; SMS/`SendSms` OK; ícone 7c OK. **Disconnect** suspende sessão + corta BT/HFP (sem auto-reconnect / sem áudio WhatsApp no notebook) até **Connect**. **Tray** StatusNotifierItem (`org.freedesktop.*`) OK: fechar janela → só bandeja; clique reabre. Gates restantes: smoke VM Ubuntu limpo (`docs/vm-smoke.md`), lintian, assinatura GPG/SBOM, revisão externa, beta fechado. **Release GitHub [`v0.1.0`](https://github.com/RS-Technology-Group/gesher/releases/tag/v0.1.0)** publicado (`.deb` + SHA256SUMS).
 
 ## Nome do projeto: Gesher
 
@@ -600,7 +600,7 @@ Objetivo: um pacote `.deb` que qualquer pessoa instala com confiança e que um g
 
 **Distribuição**
 
-- [x] Publicar o .deb nas versões do GitHub, assinado, com soma de verificação, SBOM e o relatório de segurança da Fase 7. **Em curso (0.1.0):** `.deb` + `SHA256SUMS` no GitHub Releases; assinatura GPG/SBOM/relatório Fase 7 ainda pendentes.
+- [x] Publicar o .deb nas versões do GitHub, assinado, com soma de verificação, SBOM e o relatório de segurança da Fase 7. **Feito (0.1.0):** [Release v0.1.0](https://github.com/RS-Technology-Group/gesher/releases/tag/v0.1.0) com `.deb` + `SHA256SUMS`. Assinatura GPG/SBOM/relatório Fase 7 ainda pendentes.
 - [x] Depois do beta, avaliar um repositório próprio ou PPA, e o Flatpak (ainda não verifiquei se ele libera o acesso ao Bluetooth que o daemon precisa). **Depois da v1 / beta.**
 
 **Documentação**
