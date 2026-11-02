@@ -1,8 +1,8 @@
 # Roadmap: ponte iPhone e Linux (v1 por Bluetooth)
 
-Oct 20, 2026 · @Rodrigo (atualizado 26/10/2026)
+Oct 20, 2026 · @Rodrigo (atualizado 02/11/2026)
 
-O roadmap tem 9 fases, da validação do Bluetooth até o pacote .deb e o beta fechado, cada uma com tarefas, critério de conclusão e riscos. Estado em **26/10/2026 (noite):** Fases 0–7 fechadas no código (mutação 80.41%); Fase 8 com **primeira publicação pinada em `.deb` 0.1.0** validada no host. Contatos PBAP OK; notificações ANCS→GNOME OK; ligações HFP OK; SMS/`SendSms` OK; ícone 7c OK. **Disconnect** suspende sessão + corta BT/HFP (sem auto-reconnect / sem áudio WhatsApp no notebook) até **Connect**. **Tray** StatusNotifierItem (`org.freedesktop.*`) OK: fechar janela → só bandeja; clique reabre. Gates restantes: smoke VM Ubuntu limpo (`docs/vm-smoke.md`), lintian, assinatura GPG/SBOM, revisão externa, beta fechado. **Release GitHub [`v0.1.0`](https://github.com/RS-Technology-Group/gesher/releases/tag/v0.1.0)** publicado (`.deb` + SHA256SUMS).
+O roadmap tem 9 fases, da validação do Bluetooth até o pacote .deb e o beta fechado, cada uma com tarefas, critério de conclusão e riscos. Estado em **02/11/2026:** Fases 0–7 fechadas no código; Fase 8 com **[Release GitHub v0.1.0](https://github.com/RS-Technology-Group/gesher/releases/tag/v0.1.0)** (`.deb` + SHA256SUMS, AGPL-3.0). Host validado: Contatos, ANCS, HFP, SMS, ícone 7c, Disconnect/Connect, tray. Gates restantes: smoke VM Ubuntu limpo (`docs/vm-smoke.md`), lintian, GPG/SBOM, revisão externa, beta fechado.
 
 ## Nome do projeto: Gesher
 
@@ -607,7 +607,7 @@ Objetivo: um pacote `.deb` que qualquer pessoa instala com confiança e que um g
 
 - [x] README com a segurança na primeira tela, limites honestos (histórico só da sessão atual, grupos e imagens não chegam) e instalação em passos. (24/10/2026)
 - [x] Guia de problemas comuns (`docs/troubleshooting.md`) + `scripts/gesher-diagnose.sh` (versões/flags/counts, sem PII). (24/10/2026)
-- [x] `CONTRIBUTING.md` + `CODE_OF_CONDUCT.md`. Licença de distribuição ainda aberta (AGPL inicial vs GPL-3.0).
+- [x] `CONTRIBUTING.md` + `CODE_OF_CONDUCT.md`. Licença: **AGPL-3.0** (`LICENSE`).
 - [x] Guia de primeiro uso (`docs/first-use.md`): Sync Contacts / Show Message Notifications / Share System Notifications; capturas ainda pendentes.
 
 - [ ] Aplicar a identidade final: avatar da organização RS-Technology-Group no GitHub e banner do README e do GitHub Sponsors, com a frase "Ponte segura entre iPhone e Linux, só por Bluetooth."
