@@ -2,7 +2,7 @@
 
 Oct 20, 2026 · @Rodrigo (atualizado 26/10/2026)
 
-O roadmap tem 9 fases, da validação do Bluetooth até o pacote .deb e o beta fechado, cada uma com tarefas, critério de conclusão e riscos. Estado em **26/10/2026 (noite):** Fases 0–7 fechadas no código (mutação 80.41%); Fase 8 com **primeira publicação pinada em `.deb` 0.1.0** validada no host. Contatos PBAP OK; notificações ANCS→GNOME OK; ligações HFP OK; SMS/`SendSms` OK; ícone 7c OK. **Disconnect** suspende sessão + corta BT/HFP (sem auto-reconnect / sem áudio WhatsApp no notebook) até **Connect**. **Tray** StatusNotifierItem (`org.freedesktop.*`) OK: fechar janela → só bandeja; clique reabre. Gates restantes: smoke VM Ubuntu limpo (`docs/vm-smoke.md`), LICENSE final, lintian, release GitHub assinado, revisão externa, beta fechado.
+O roadmap tem 9 fases, da validação do Bluetooth até o pacote .deb e o beta fechado, cada uma com tarefas, critério de conclusão e riscos. Estado em **26/10/2026 (noite):** Fases 0–7 fechadas no código (mutação 80.41%); Fase 8 com **primeira publicação pinada em `.deb` 0.1.0** validada no host. Contatos PBAP OK; notificações ANCS→GNOME OK; ligações HFP OK; SMS/`SendSms` OK; ícone 7c OK. **Disconnect** suspende sessão + corta BT/HFP (sem auto-reconnect / sem áudio WhatsApp no notebook) até **Connect**. **Tray** StatusNotifierItem (`org.freedesktop.*`) OK: fechar janela → só bandeja; clique reabre. Gates restantes: smoke VM Ubuntu limpo (`docs/vm-smoke.md`), lintian, assinatura GPG/SBOM, revisão externa, beta fechado. Release GitHub `v0.1.0` (`.deb` + SHA256) em curso.
 
 ## Nome do projeto: Gesher
 
@@ -600,7 +600,7 @@ Objetivo: um pacote `.deb` que qualquer pessoa instala com confiança e que um g
 
 **Distribuição**
 
-- [x] Publicar o .deb nas versões do GitHub, assinado, com soma de verificação, SBOM e o relatório de segurança da Fase 7. **Pendente** (artefato local `gesher_0.1.0_amd64.deb` existe).
+- [x] Publicar o .deb nas versões do GitHub, assinado, com soma de verificação, SBOM e o relatório de segurança da Fase 7. **Em curso (0.1.0):** `.deb` + `SHA256SUMS` no GitHub Releases; assinatura GPG/SBOM/relatório Fase 7 ainda pendentes.
 - [x] Depois do beta, avaliar um repositório próprio ou PPA, e o Flatpak (ainda não verifiquei se ele libera o acesso ao Bluetooth que o daemon precisa). **Depois da v1 / beta.**
 
 **Documentação**
@@ -640,7 +640,7 @@ Objetivo: um pacote `.deb` que qualquer pessoa instala com confiança e que um g
 **Decisões que você precisa tomar**
 
 - [x] Nome do projeto: Gesher (provisório, ver pendências no início do documento). **Provisório mantido** até USPTO/domínio.
-- [x] Licença: repo criado com **AGPL-3.0**; sem cópia de código iphonebridge até aqui. **Decisão final pendente** antes do release público (confirmar AGPL ou migrar GPL-3.0).
+- [x] Licença: **AGPL-3.0** (arquivo `LICENSE` no repo; confirmada para a publicação 0.1.0).
 - [x] Linguagem do daemon: C# (confirmada pelo spike de 22/10/2026; biblioteca D-Bus decidida na Fase 2).
 - [x] Tecnologia da interface (Fase 6): **C# + GirCore GTK4/libadwaita** (spike 23/10/2026).
 - [x] Controle de chamadas: **opção B** (Fase 5) - daemon Gesher + BlueZ/PW, filtrado 1:1; oFono fora.
@@ -652,4 +652,4 @@ Objetivo: um pacote `.deb` que qualquer pessoa instala com confiança e que um g
 - [x] Comportamento exato da câmera do iOS 27.3 diante do QR local sem URL, e se o BlueZ troca o nome do adaptador sem administrador, ambos validados na Fase 0. **Decidido:** QR fora do fluxo (abre busca web); texto grande + Ajustes Bluetooth; alias BlueZ sem admin OK.
 - [x] Como persistir a classe de dispositivo do BlueZ (computador, laptop) sem tocar em arquivos do sistema fora do script único de configuração, e se o Gesher deve avisar na interface quando ela não estiver ajustada. **Decidido:** `Class=0x7c010c` via `configure-adapter-class.sh` / `main.conf`; UI Status/Settings mostra aviso se classe ≠ Computer/Laptop.
 
-**Como seguimos (26/10/2026 noite):** host OK com `gesher_0.1.0` — Call / Message / Contatos / Notificações / ícone 7c / Disconnect+Connect / tray. Artefatos intermediários `0.1.1–0.1.4` e autostart morto removidos. **Próximo (ordem):** (1) smoke VM Ubuntu limpo `docs/vm-smoke.md`; (2) `apt install lintian` + limpar avisos; (3) LICENSE final + tag/release GitHub assinado + checksum/SBOM; (4) beta fechado 3–5 testers; (5) revisão externa antes da 1.0 pública. Pós-hangup / 2º telefone / MAP inbox completo **depois da v1**.
+**Como seguimos (02/11/2026):** host OK; código + **AGPL-3.0** no GitHub; publicação **v0.1.0** (`.deb` + SHA256SUMS). **Próximo:** (1) smoke VM `docs/vm-smoke.md`; (2) lintian; (3) GPG/SBOM; (4) beta 3–5 testers; (5) revisão externa antes da 1.0. Pós-hangup / 2º telefone / MAP inbox **depois da v1**.

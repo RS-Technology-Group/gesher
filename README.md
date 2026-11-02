@@ -20,9 +20,10 @@ See [SECURITY.md](SECURITY.md) for reporting vulnerabilities and data handling.
 | Feature | v1 behavior |
 | --- | --- |
 | Message history | Current session only; nothing after daemon restart |
-| MAP (full SMS inbox) | Blocked by iOS on this stack (`0x43`); v1 uses ANCS alerts |
+| Incoming messages | ANCS alerts (full MAP inbox not the primary path) |
+| Outbound SMS | MAP `SendSms` when **Show Message Notifications** is on |
+| Dial / answer | HFP + PipeWire; Answer on GNOME banner |
 | Groups / attachments / photos | Not delivered |
-| Outbound SMS / dial | Out of scope for v1 |
 | Desktop | Ubuntu GNOME first; Debian/Fedora smoke later |
 
 ## Requirements
@@ -33,13 +34,16 @@ See [SECURITY.md](SECURITY.md) for reporting vulnerabilities and data handling.
 
 ## Install (`.deb`)
 
+Download `gesher_0.1.0_amd64.deb` (and `SHA256SUMS`) from the [GitHub Releases](https://github.com/RS-Technology-Group/gesher/releases) page, then:
+
 ```bash
+sha256sum -c SHA256SUMS --ignore-missing
 sudo apt install ./gesher_0.1.0_amd64.deb
 systemctl --user daemon-reload
 systemctl --user enable --now gesher.service
 ```
 
-Then launch **Gesher** from the app menu (or `Gesher.App`).
+Then launch **Gesher** from the app menu (or `/usr/lib/gesher/Gesher.App`). Close the window to keep it in the tray.
 
 Optional one-time BlueZ prep (forget/re-pair after ANCS script):
 
@@ -73,7 +77,7 @@ Mutation testing: [docs/mutation.md](docs/mutation.md). Roadmap: [docs/roadmap.m
 
 ## License
 
-License for distribution is still being confirmed (repository started under AGPL-3.0; see roadmap). Do not copy third-party GPL code until that decision is final.
+[GNU Affero General Public License v3.0](LICENSE) (AGPL-3.0).
 
 ## Trademark
 
