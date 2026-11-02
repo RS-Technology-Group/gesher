@@ -1,0 +1,15 @@
+#!/bin/sh
+set -e
+
+case "$1" in
+  remove|upgrade|deconfigure)
+    if command -v systemctl >/dev/null 2>&1; then
+      systemctl --user stop gesher.service 2>/dev/null || true
+      systemctl --user stop gesher-app.service 2>/dev/null || true
+      systemctl --user disable gesher.service 2>/dev/null || true
+      systemctl --user disable gesher-app.service 2>/dev/null || true
+    fi
+    ;;
+esac
+
+exit 0

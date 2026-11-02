@@ -1,0 +1,84 @@
+using Gesher.App.Presentation;
+using Gesher.Contracts.V1;
+
+namespace Gesher.App.Tests.Presentation;
+
+public sealed class ConversationListPresenterTests
+{
+    private static readonly DateTimeOffset Now = new(2026, 10, 23, 19, 0, 0, TimeSpan.Zero);
+
+    [Fact]
+    public void Build_GroupsBySender_OrdersByLatest()
+    {
+        MessageDto[] messages =
+        [
+            Msg("1", "Ada", "Ada", "hi", Now.AddMinutes(-10)),
+            Msg("2", "Bob", "Bob", "yo", Now.AddMinutes(-1)),
+            Msg("3", "Ada", "Ada", "later", Now.AddMinutes(-2))
+        ];
+
+        IReadOnlyList<ConversationSummary> list = ConversationListPresenter.Build(messages);
+
+        Assert.Equal(2, list.Count);
+        Assert.Equal("Bob", list[0].Title);
+        Assert.Equal("yo", list[0].Preview);
+        Assert.Equal("Ada", list[1].Title);
+        Assert.Equal("later", list[1].Preview);
+        Assert.Equal(2, list[1].MessageCount);
+    }
+
+    [Fact]
+    public void Build_MarksUnknownSenders()
+    {
+        MessageDto[] messages =
+        [
+            Msg("1", "+15551212", "+15551212", "ping", Now, isGroupUnknown: false),
+            Msg("2", "group", "", "hello", Now, isGroupUnknown: true)
+        ];
+
+        IReadOnlyList<ConversationSummary> list = ConversationListPresenter.Build(messages);
+
+        Assert.Contains(list, c => c.IsUnknown && c.Title == "+15551212");
+        Assert.Contains(list, c => c.IsUnknown && c.Key == "group");
+    }
+
+    [Fact]
+    public void RowSubtitle_IncludesTimeAndPreview()
+    {
+        ConversationSummary item = new("Ada", "Ada", "hello there", Now.AddMinutes(-5), 1, false);
+        string text = ConversationListPresenter.RowSubtitle(item, Now);
+        Assert.Contains("5 min ago", text, StringComparison.Ordinal);
+        Assert.Contains("hello there", text, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Thread_ReturnsChronologicalMessagesForKey()
+    {
+        MessageDto[] messages =
+        [
+            Msg("1", "Ada", "Ada", "first", Now.AddMinutes(-10)),
+            Msg("2", "Bob", "Bob", "other", Now.AddMinutes(-5)),
+            Msg("3", "Ada", "Ada", "second", Now.AddMinutes(-1))
+        ];
+
+        IReadOnlyList<MessageDto> thread = ConversationListPresenter.Thread(messages, "Ada");
+        Assert.Equal(["first", "second"], thread.Select(m => m.Body).ToArray());
+    }
+
+    private static MessageDto Msg(
+        string handle,
+        string sender,
+        string displayName,
+        string body,
+        DateTimeOffset at,
+        bool isGroupUnknown = false) =>
+        new()
+        {
+            Handle = handle,
+            SenderAddress = sender,
+            DisplayName = displayName,
+            Body = body,
+            ReceivedAt = at,
+            IsGroupUnknown = isGroupUnknown
+        };
+}

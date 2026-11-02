@@ -1,0 +1,23 @@
+[Unit]
+Description=Gesher Bluetooth bridge daemon
+After=bluetooth.target
+Wants=bluetooth.target
+
+[Service]
+Type=simple
+ExecStart=%h/.local/share/gesher/Gesher.Daemon
+WorkingDirectory=%h/.local/share/gesher
+Restart=on-failure
+RestartSec=2
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=read-only
+ReadWritePaths=%h/.config/gesher %h/.local/share/gesher
+RestrictAddressFamilies=AF_UNIX
+LimitCORE=0
+Environment=DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=0
+Environment=DOTNET_HOSTBUILDER__RELOADCONFIGONCHANGE=false
+
+[Install]
+WantedBy=default.target

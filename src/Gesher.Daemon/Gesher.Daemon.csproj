@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk.Worker">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UserSecretsId>dotnet-Gesher.Daemon-f6bee495-b5d6-4810-b0e8-b0105e5e1322</UserSecretsId>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.Hosting" Version="10.0.13" />
+    <PackageReference Include="Tmds.DBus.Protocol" Version="0.95.1" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Gesher.Core\Gesher.Core.csproj" />
+    <ProjectReference Include="..\Gesher.Application\Gesher.Application.csproj" />
+    <ProjectReference Include="..\Gesher.Contracts\Gesher.Contracts.csproj" />
+    <ProjectReference Include="..\Gesher.Bluetooth\Gesher.Bluetooth.csproj" />
+  </ItemGroup>
+</Project>

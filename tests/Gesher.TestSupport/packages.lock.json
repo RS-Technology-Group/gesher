@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "dependencies": {
+    "net10.0": {
+      "gesher.application": {
+        "type": "Project",
+        "dependencies": {
+          "Gesher.Core": "[1.0.0, )"
+        }
+      },
+      "gesher.core": {
+        "type": "Project"
+      }
+    }
+  }
+}

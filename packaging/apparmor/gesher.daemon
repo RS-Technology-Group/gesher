@@ -1,0 +1,29 @@
+# Draft AppArmor profile for Gesher.Daemon (Fase 7).
+# Install: copy to /etc/apparmor.d/gesher.daemon and adjust binary path, then
+#   sudo apparmor_parser -r /etc/apparmor.d/gesher.daemon
+# Requires packaging path /usr/lib/gesher/Gesher.Daemon (Fase 8).
+
+#include <tunables/global>
+
+profile gesher.daemon /usr/lib/gesher/Gesher.Daemon flags=(attach_disconnected,complain) {
+  #include <abstractions/base>
+  #include <abstractions/nameservice>
+
+  /usr/lib/gesher/** mr,
+  /usr/share/dotnet/** mr,
+  /usr/lib/dotnet/** mr,
+  /etc/dotnet/** r,
+
+  owner @{HOME}/.config/gesher/** rwk,
+  owner @{HOME}/.local/share/gesher/** rwk,
+
+  /run/dbus/system_bus_socket rw,
+  /var/run/dbus/system_bus_socket rw,
+  owner /run/user/[0-9]*/bus rw,
+
+  /sys/devices/** r,
+  /dev/rfkill r,
+
+  deny network inet,
+  deny network inet6,
+}

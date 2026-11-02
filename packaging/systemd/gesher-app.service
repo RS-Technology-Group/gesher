@@ -1,0 +1,15 @@
+[Unit]
+Description=Gesher desktop app (background)
+PartOf=graphical-session.target
+After=graphical-session.target gesher.service
+Wants=gesher.service
+
+[Service]
+Type=simple
+ExecStart=%h/.local/share/gesher/Gesher.App --background
+Restart=on-failure
+RestartSec=3
+Environment=DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=0
+
+[Install]
+WantedBy=graphical-session.target

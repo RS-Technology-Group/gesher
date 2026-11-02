@@ -1,0 +1,18 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Gesher.Application/Gesher.Application.csproj" />
+    <Project Path="src/Gesher.Bluetooth/Gesher.Bluetooth.csproj" />
+    <Project Path="src/Gesher.Contracts/Gesher.Contracts.csproj" />
+    <Project Path="src/Gesher.Core/Gesher.Core.csproj" />
+    <Project Path="src/Gesher.Daemon/Gesher.Daemon.csproj" />
+    <Project Path="src/Gesher.App/Gesher.App.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Gesher.Application.Tests/Gesher.Application.Tests.csproj" />
+    <Project Path="tests/Gesher.Architecture.Tests/Gesher.Architecture.Tests.csproj" />
+    <Project Path="tests/Gesher.Core.Tests/Gesher.Core.Tests.csproj" />
+    <Project Path="tests/Gesher.Daemon.IntegrationTests/Gesher.Daemon.IntegrationTests.csproj" />
+    <Project Path="tests/Gesher.App.Tests/Gesher.App.Tests.csproj" />
+    <Project Path="tests/Gesher.TestSupport/Gesher.TestSupport.csproj" />
+  </Folder>
+</Solution>

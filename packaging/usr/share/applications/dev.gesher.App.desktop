@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=Gesher
+Comment=iPhone bridge for Linux
+Exec=/usr/lib/gesher/Gesher.App
+Icon=gesher
+Terminal=false
+Categories=Utility;Network;
+StartupNotify=false
+StartupWMClass=dev.gesher.App
+X-GNOME-UsesNotifications=true

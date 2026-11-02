@@ -1,0 +1,19 @@
+Source: gesher
+Section: misc
+Priority: optional
+Maintainer: RS Technology Group <security@rsouza.dev>
+Build-Depends: debhelper-compat (= 13), dotnet-sdk-10.0
+Standards-Version: 4.7.0
+Homepage: https://github.com/rs-technology/gesher
+
+Package: gesher
+Architecture: amd64
+Depends: dotnet-runtime-10.0, bluez, bluez-obexd, libgtk-4-1, libadwaita-1-0, libc6
+Recommends: pipewire, wireplumber
+Description: iPhone Bluetooth bridge for Linux (daemon + GTK app)
+ Gesher bridges one registered iPhone to the Linux desktop over BlueZ:
+ contacts, notifications (ANCS), messages (session), and hands-free calls.
+ .
+ Framework-dependent .NET 10 build: security fixes come from Ubuntu's
+ dotnet-runtime packages. No network access is required at install time.
+ Configuration that needs root (ANCS BLE prep) is a separate optional script.

@@ -1,0 +1,23 @@
+#!/bin/sh
+set -e
+
+case "$1" in
+  configure)
+    if command -v systemctl >/dev/null 2>&1; then
+      systemctl daemon-reload || true
+    fi
+    if command -v gtk-update-icon-cache >/dev/null 2>&1; then
+      gtk-update-icon-cache -f /usr/share/icons/hicolor >/dev/null 2>&1 || true
+    fi
+    if command -v update-desktop-database >/dev/null 2>&1; then
+      update-desktop-database -q /usr/share/applications >/dev/null 2>&1 || true
+    fi
+    rm -f /usr/share/applications/gesher.desktop
+    echo "Gesher installed. Enable the user daemon with:"
+    echo "  systemctl --user daemon-reload"
+    echo "  systemctl --user enable --now gesher.service"
+    echo "Optional (root, once): sudo /usr/lib/gesher/scripts/configure-ancs-ble.sh"
+    ;;
+esac
+
+exit 0

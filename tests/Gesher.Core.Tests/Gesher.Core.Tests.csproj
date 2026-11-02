@@ -1,0 +1,41 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(CoverageGate)' == 'true'">
+    <CollectCoverage>true</CollectCoverage>
+    <CoverletOutputFormat>json</CoverletOutputFormat>
+    <CoverletOutput>$(MSBuildProjectDirectory)/coverage/gate-</CoverletOutput>
+    <Exclude>[Gesher.Application]*,[Gesher.TestSupport]*</Exclude>
+    <Include>[Gesher.Core]Gesher.Core.Enrollment.*,[Gesher.Core]Gesher.Core.Devices.ExclusivePhoneRegistry,[Gesher.Core]Gesher.Core.Devices.DeviceId,[Gesher.Core]Gesher.Core.Devices.PhoneRegistration,[Gesher.Core]Gesher.Core.Notifications.AncsEventParser,[Gesher.Core]Gesher.Core.Notifications.AncsCommands,[Gesher.Core]Gesher.Core.Contacts.VCardParser,[Gesher.Core]Gesher.Core.Messages.BMessageParser</Include>
+    <Threshold>90</Threshold>
+    <ThresholdType>branch</ThresholdType>
+    <ThresholdStat>total</ThresholdStat>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="coverlet.collector" Version="6.0.4" />
+    <PackageReference Include="coverlet.msbuild" Version="6.0.4">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
+    <PackageReference Include="xunit" Version="2.9.3" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="3.1.4" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Gesher.Core\Gesher.Core.csproj" />
+    <ProjectReference Include="..\Gesher.TestSupport\Gesher.TestSupport.csproj" />
+  </ItemGroup>
+
+</Project>
