@@ -23,7 +23,7 @@ Este arquivo resume o andamento do plano. Os critérios de aceite completos cont
 |---|---|---|---|
 | GS-001 | P0 | Adiado por decisão do proprietário | Limpar o histórico Git e o pacote da v0.1.0 |
 | GS-002 | P0 | Código pronto | Validar MAP e PBAP reais e a limpeza após interrupção |
-| GS-003 | P0 | Código pronto | Validar bloqueio no GNOME e exibição das prévias com a tela desbloqueada |
+| GS-003 | P0 | Código pronto, detecção da sessão corrigida | Validar com mensagens reais no GNOME, com a tela bloqueada e desbloqueada |
 | GS-004 | P0 | Correções concluídas | Confirmar o upload do CodeQL quando code scanning estiver disponível |
 | GS-005 | P1 | Código pronto | Conferir o relatório de suporte em uso real |
 | GS-006 | P1 | Risco documentado | Aceitar o risco ou exigir confirmação para SMS e chamadas |
@@ -64,7 +64,7 @@ Mudanças da branch `feat/messages-and-desktop-banners`:
 | Verificação | Resultado | Escopo |
 |---|---|---|
 | Restore em locked mode e build Release | Aprovados, sem avisos | Branch `chore/release-integrity` |
-| Testes automatizados | 231 aprovados | Branch `chore/release-integrity` |
+| Testes automatizados | 232 aprovados | Branch `chore/release-integrity` |
 | Teste de privacidade dos diagnósticos | Aprovado | Branch `chore/release-integrity` |
 | CI, mutação e CodeQL | Aprovados | PRs #2, #3 e #4 |
 | Pacote `.deb` | Lintian sem erros ou avisos; instalação, atualização, remoção e purge aprovadas | Contêiner Ubuntu 26.04, com systemd simulado |
@@ -96,7 +96,7 @@ Mudanças da branch `feat/messages-and-desktop-banners`:
 
 ## Riscos abertos
 
-1. **Prévias sempre ocultas:** como serviço systemd de usuário, o daemon pode não identificar a sessão gráfica. Nesse caso, oculta o conteúdo mesmo com a tela desbloqueada.
+1. **Prévias:** o daemon ocultava o conteúdo mesmo com a tela desbloqueada, porque não identificava a sessão ao rodar como serviço. Corrigido e conferido no GNOME com a tela desbloqueada. Falta testar com o telefone e com a tela bloqueada.
 2. **D-Bus de sessão:** outros processos do mesmo usuário podem ler dados e solicitar SMS ou chamadas.
 3. **Isolamento do serviço:** em um teste no Ubuntu com systemd 259, `ProtectHome`, `ProtectSystem` e `PrivateTmp` não tiveram efeito em serviço de usuário. A documentação de hardening e o GS-009 precisam considerar isso.
 4. **Roadmap:** verificações de marca, domínio e consulta jurídica estão marcadas como feitas, embora o texto diga que estão pendentes.
