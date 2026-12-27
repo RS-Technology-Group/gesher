@@ -48,7 +48,6 @@ public sealed class BluezPhonebookClient : IPhonebookClient
         await using SessionBusConnection session = new();
         await session.ConnectAsync();
         ObjectPath sessionPath = await ObexClient.CreateSessionAsync(session.Connection, address, "pbap");
-        string? tempFile = null;
         try
         {
             await ObexClient.SelectPhonebookAsync(session.Connection, sessionPath);
@@ -58,7 +57,7 @@ public sealed class BluezPhonebookClient : IPhonebookClient
                 return [];
             }
 
-            tempFile = Path.Combine(Path.GetTempPath(), $"gesher-pbap-{Guid.NewGuid():N}.vcf");
+            using TransferFile file = new();
             ushort maxCount = size > ContactBook.DefaultMaxContacts
                 ? (ushort)ContactBook.DefaultMaxContacts
                 : size;
@@ -70,9 +69,9 @@ public sealed class BluezPhonebookClient : IPhonebookClient
             };
 
             (ObjectPath transferPath, Dictionary<string, VariantValue> properties) =
-                await ObexClient.PullAllAsync(session.Connection, sessionPath, tempFile, filters);
+                await ObexClient.PullAllAsync(session.Connection, sessionPath, file.Filename, filters);
 
-            TransferInput.ValidateFilename(properties, tempFile);
+            TransferInput.ValidateFilename(properties, file.Filename);
             await ObexClient.WaitTransferCompleteAsync(
                 session.Connection,
                 transferPath,
@@ -80,12 +79,11 @@ public sealed class BluezPhonebookClient : IPhonebookClient
                 ObexClient.ReadTransferStatus(properties),
                 cancellationToken);
 
-            string content = await TransferInput.ReadAsync(tempFile, VCardParser.MaxInputBytes, cancellationToken);
+            string content = await file.ReadAsync(VCardParser.MaxInputBytes, cancellationToken);
             return VCardParser.Parse(content);
         }
         finally
         {
-            TryDelete(tempFile);
             try
             {
                 await ObexClient.RemoveSessionAsync(session.Connection, sessionPath);
@@ -93,28 +91,6 @@ public sealed class BluezPhonebookClient : IPhonebookClient
             catch (DBusExceptionBase)
             {
             }
-        }
-    }
-
-    private static void TryDelete(string? path)
-    {
-        if (string.IsNullOrWhiteSpace(path))
-        {
-            return;
-        }
-
-        try
-        {
-            if (File.Exists(path))
-            {
-                File.Delete(path);
-            }
-        }
-        catch (IOException)
-        {
-        }
-        catch (UnauthorizedAccessException)
-        {
         }
     }
 }

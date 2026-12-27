@@ -83,7 +83,6 @@ public sealed class BluezMapClient : IMessageClient, IAsyncDisposable
             return false;
         }
 
-        string tempFile = Path.Combine(Path.GetTempPath(), $"gesher-map-out-{Guid.NewGuid():N}.bmsg");
         await _gate.WaitAsync(cancellationToken);
         try
         {
@@ -93,11 +92,12 @@ public sealed class BluezMapClient : IMessageClient, IAsyncDisposable
                 return false;
             }
 
-            await File.WriteAllTextAsync(tempFile, content, cancellationToken);
+            using TransferFile file = new();
+            await file.WriteAsync(content, cancellationToken);
             (ObjectPath transfer, Dictionary<string, VariantValue> props) = await ObexClient.PushMessageAsync(
                 _bus!.Connection,
                 _sessionPath!.Value,
-                tempFile,
+                file.Filename,
                 "telecom/msg/outbox",
                 new Dictionary<string, VariantValue>(StringComparer.Ordinal));
             string? initial = ObexClient.ReadTransferStatus(props);
@@ -126,7 +126,6 @@ public sealed class BluezMapClient : IMessageClient, IAsyncDisposable
         }
         finally
         {
-            TryDelete(tempFile);
             _gate.Release();
         }
     }
@@ -291,28 +290,21 @@ public sealed class BluezMapClient : IMessageClient, IAsyncDisposable
             string handle = ReadString(properties, "Handle")
                 ?? ReadString(properties, "SenderAddress")
                 ?? $"map-{index}";
-            string? tempFile = Path.Combine(Path.GetTempPath(), $"gesher-map-{Guid.NewGuid():N}.bmsg");
-            try
-            {
-                (ObjectPath transfer, Dictionary<string, VariantValue> transferProps) =
-                    await ObexClient.GetMessageAsync(connection, path, tempFile, attachment: false);
-                TransferInput.ValidateFilename(transferProps, tempFile);
+            using TransferFile file = new();
+            (ObjectPath transfer, Dictionary<string, VariantValue> transferProps) =
+                await ObexClient.GetMessageAsync(connection, path, file.Filename, attachment: false);
+            TransferInput.ValidateFilename(transferProps, file.Filename);
 
-                await ObexClient.WaitTransferCompleteAsync(
-                    connection,
-                    transfer,
-                    TimeSpan.FromSeconds(60),
-                    cancellationToken);
-                string content = await TransferInput.ReadAsync(tempFile, BMessageParser.MaxInputBytes, cancellationToken);
-                IncomingMessage? message = BMessageParser.TryParse(deviceId, handle, content, now);
-                if (message is not null)
-                {
-                    result.Add(message);
-                }
-            }
-            finally
+            await ObexClient.WaitTransferCompleteAsync(
+                connection,
+                transfer,
+                TimeSpan.FromSeconds(60),
+                cancellationToken);
+            string content = await file.ReadAsync(BMessageParser.MaxInputBytes, cancellationToken);
+            IncomingMessage? message = BMessageParser.TryParse(deviceId, handle, content, now);
+            if (message is not null)
             {
-                TryDelete(tempFile);
+                result.Add(message);
             }
 
             index++;
@@ -323,26 +315,4 @@ public sealed class BluezMapClient : IMessageClient, IAsyncDisposable
 
     private static string? ReadString(Dictionary<string, VariantValue> properties, string key) =>
         properties.TryGetValue(key, out VariantValue value) ? value.GetString() : null;
-
-    private static void TryDelete(string? path)
-    {
-        if (string.IsNullOrWhiteSpace(path))
-        {
-            return;
-        }
-
-        try
-        {
-            if (File.Exists(path))
-            {
-                File.Delete(path);
-            }
-        }
-        catch (IOException)
-        {
-        }
-        catch (UnauthorizedAccessException)
-        {
-        }
-    }
 }

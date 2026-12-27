@@ -14,15 +14,15 @@ internal static class TransferInput
         }
     }
 
-    internal static async Task<string> ReadAsync(string path, int limit, CancellationToken cancellationToken)
+    internal static async Task<string> ReadAsync(FileStream stream, int limit, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        if (new FileInfo(path).LinkTarget is not null)
+        if (new FileInfo(stream.Name).LinkTarget is not null)
         {
             throw new InvalidOperationException("Unexpected OBEX transfer link.");
         }
 
-        await using FileStream stream = File.OpenRead(path);
+        stream.Position = 0;
         long length = stream.Length;
         if (length > limit)
         {
