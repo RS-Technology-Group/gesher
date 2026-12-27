@@ -35,7 +35,7 @@ scripts/build-deb.sh
 tests/packaging/test-deb.sh artifacts/deb/gesher_<version>_amd64.deb
 ```
 
-The build uses locked dependencies and versioned icons. Any Lintian error or warning fails it. Without Lintian it only warns, unless `RELEASE_CHECKS=1` is set, which also requires a clean Git tree. The test script needs Docker. It installs, upgrades, removes and purges the package in a container without network access. There are no Lintian overrides.
+The build uses locked dependencies and versioned icons. Any Lintian error or warning fails it. Without Lintian it only warns, unless `RELEASE_CHECKS=1` is set, which also requires a clean Git tree. The test script needs Docker. It installs, upgrades, removes and purges the package in a container without network access. There are no Lintian overrides. See [releasing.md](releasing.md) for complete release candidates.
 
 ## Optional Bluetooth scripts
 

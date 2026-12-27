@@ -13,7 +13,7 @@ Este arquivo resume o andamento do plano. Os critérios de aceite completos cont
 |---|---|---|
 | 1. Higiene e CI | Concluída, exceto o histórico do GS-001 | Nenhuma no momento |
 | 2. Privacidade e segurança | Código pronto, validação pendente | Testar em desktop e telefone reais com dados sintéticos |
-| 3. Distribuição | GS-007 implementado localmente | Rodar o CI, depois GS-008 e hardening |
+| 3. Distribuição | GS-007 e GS-008 implementados localmente | Rodar o CI, criar a chave de assinatura e seguir com o hardening |
 | 4. Testes e beta | Não iniciada | Smoke em VM Ubuntu limpa |
 | 5. GO/NO-GO | Não iniciada | Depende das fases anteriores |
 
@@ -28,7 +28,7 @@ Este arquivo resume o andamento do plano. Os critérios de aceite completos cont
 | GS-005 | P1 | Código pronto | Conferir o relatório de suporte em uso real |
 | GS-006 | P1 | Risco documentado | Aceitar o risco ou exigir confirmação para SMS e chamadas |
 | GS-007 | P1 | Implementado localmente | Rodar o CI e testar em VM com systemd e Bluetooth reais |
-| GS-008 | P1 | Pendente | Assinatura, SBOM na release, workflow e instruções de verificação |
+| GS-008 | P1 | Implementado localmente | Chave do proprietário, execução no GitHub e troca da release v0.1.0 |
 | GS-009 | P1 | Pendente | AppArmor, VM limpa, compatibilidade, beta e revisão externa |
 | GS-010 | P1 | Pendente | Proteção da `main` e templates de issues |
 
@@ -46,6 +46,7 @@ Este arquivo resume o andamento do plano. Os critérios de aceite completos cont
 | `fix/privacy-and-security-hardening` | Fase 2 | PR #2 em rascunho, checks aprovados |
 | `feat/messages-and-desktop-banners` | Mudanças listadas abaixo, sobre a Fase 2 | Somente local, sem PR e sem CI |
 | `chore/release-packaging-hardening` | GS-007, sobre a branch anterior | Somente local, sem PR e sem CI |
+| `chore/release-integrity` | GS-008, sobre a branch anterior | Somente local, sem PR e sem CI |
 
 Mudanças da branch `feat/messages-and-desktop-banners`:
 
@@ -65,6 +66,8 @@ Mudanças da branch `feat/messages-and-desktop-banners`:
 | CI, mutação e CodeQL | Aprovados | PR #2, sem as mudanças da branch local |
 | Pacote `.deb` | Lintian sem erros ou avisos; instalação, atualização, remoção e purge aprovadas | Contêiner Ubuntu 26.04, com systemd simulado |
 | Reprodutibilidade do `.deb` | Hash idêntico em dois diretórios | Mesmo commit e mesma máquina |
+| Candidata completa (`.deb`, SBOM, checksums) | Arquivos idênticos em dois diretórios; SBOM confere com as bibliotecas do pacote | Mesmo commit e mesma máquina |
+| Assinatura e verificação | Aprovadas, com rejeição de arquivo alterado, extra, chave errada e chave expirada | Chaves descartáveis de teste |
 | Interface, telefone e desktop reais | Não executados | Pendente |
 
 ## Pendências da Fase 3
@@ -81,7 +84,11 @@ Mudanças da branch `feat/messages-and-desktop-banners`:
 - [x] Definir a versão do próximo pacote: mantida em 0.1.0 por decisão do proprietário.
 - [ ] Substituir o `.deb` e o `SHA256SUMS` da release v0.1.0 pelo pacote novo, com autorização.
 - [ ] Corrigir o isolamento do serviço (ver riscos).
-- [ ] Anexar SBOM e assinatura à release.
+- [x] Gerar SBOM, checksums e informações do build em cada candidata.
+- [x] Criar scripts de assinatura local e verificação, e o workflow de candidata.
+- [ ] Proprietário: criar a chave de assinatura e publicar a impressão digital ([guia](releasing.md)).
+- [ ] Executar o workflow de candidata no GitHub, depois que ele chegar à `main`.
+- [ ] Assinar a candidata e marcar a release v0.1.0 como pre-release, com autorização.
 
 ## Riscos abertos
 
@@ -94,6 +101,6 @@ Mudanças da branch `feat/messages-and-desktop-banners`:
 
 1. Validar a Fase 2 e decidir sobre o merge do PR #2.
 2. Testar a interface da branch local e abrir um PR separado.
-3. Rodar o CI do GS-007 e seguir com o GS-008 e o hardening.
+3. Rodar o CI do GS-007 e do GS-008, criar a chave de assinatura e seguir com o hardening.
 4. Executar o smoke em VM limpa e o beta fechado.
 5. Retomar o GS-001 antes de qualquer mudança de visibilidade.
