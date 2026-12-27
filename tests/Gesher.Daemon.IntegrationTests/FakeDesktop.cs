@@ -9,6 +9,7 @@ internal sealed class FakeDesktop : IPathMethodHandler
     public bool HandlesChildPaths => false;
     internal Channel<(string Summary, string Body)> Bodies { get; } = Channel.CreateUnbounded<(string, string)>();
     internal Channel<string[]> Actions { get; } = Channel.CreateUnbounded<string[]>();
+    internal Channel<uint> ClosedIds { get; } = Channel.CreateUnbounded<uint>();
     internal TaskCompletionSource<uint> Closed { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
     internal static void Lock(DBusConnection connection)
@@ -62,7 +63,9 @@ internal sealed class FakeDesktop : IPathMethodHandler
         }
         else if (context.Request.MemberAsString == "CloseNotification")
         {
-            Closed.TrySetResult(reader.ReadUInt32());
+            uint id = reader.ReadUInt32();
+            Closed.TrySetResult(id);
+            ClosedIds.Writer.TryWrite(id);
             using MessageWriter writer = context.CreateReplyWriter("");
             context.Reply(writer.CreateMessage());
         }

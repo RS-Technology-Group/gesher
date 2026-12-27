@@ -21,6 +21,9 @@ public sealed class AncsNotificationService
 
     public event Action<AncsNotification>? NotificationAdded;
 
+    /// <summary>One notification was read or dismissed. Losing the connection does not raise it.</summary>
+    public event Action<uint>? NotificationRemoved;
+
     public bool TryAdd(AncsNotification notification)
     {
         ArgumentNullException.ThrowIfNull(notification);
@@ -54,6 +57,7 @@ public sealed class AncsNotificationService
         _inbox.Remove(uid);
         if (_inbox.Count != before)
         {
+            NotificationRemoved?.Invoke(uid);
             Changed?.Invoke();
         }
     }

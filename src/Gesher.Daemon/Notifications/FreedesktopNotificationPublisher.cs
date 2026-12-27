@@ -32,6 +32,8 @@ public sealed class FreedesktopNotificationPublisher : IAsyncDisposable
     private readonly HashSet<uint> _previews = [];
     private readonly ActivationTargets _targets = new();
     private readonly Dictionary<uint, string> _windowTokens = [];
+    private readonly Dictionary<uint, HashSet<uint>> _bannerSources = [];
+    private readonly HashSet<uint> _removedSources = [];
     private long _lockGeneration;
     private bool _screenSaverActive;
     private uint _callNotificationId;
@@ -177,6 +179,7 @@ public sealed class FreedesktopNotificationPublisher : IAsyncDisposable
 
         _session.DesktopBannersChanged += OnBannersChanged;
         _notifications.NotificationAdded += OnNotificationAdded;
+        _notifications.NotificationRemoved += OnNotificationRemoved;
         _calls.CallChanged += OnCallChanged;
         _session.SessionState.Changed += OnSessionChanged;
         _started = true;
@@ -188,6 +191,7 @@ public sealed class FreedesktopNotificationPublisher : IAsyncDisposable
         {
             _session.DesktopBannersChanged -= OnBannersChanged;
             _notifications.NotificationAdded -= OnNotificationAdded;
+            _notifications.NotificationRemoved -= OnNotificationRemoved;
             _calls.CallChanged -= OnCallChanged;
             _session.SessionState.Changed -= OnSessionChanged;
         }
@@ -234,6 +238,12 @@ public sealed class FreedesktopNotificationPublisher : IAsyncDisposable
         if (!_session.SessionState.PhoneConnected)
         {
             _targets.OnDisconnected();
+            lock (_gate)
+            {
+                // The next connection can use the same identifiers for other notifications.
+                _bannerSources.Clear();
+                _removedSources.Clear();
+            }
         }
     }
 
@@ -242,6 +252,7 @@ public sealed class FreedesktopNotificationPublisher : IAsyncDisposable
         _bannerCalls.Remove(id);
         _previews.Remove(id);
         _windowTokens.Remove(id);
+        _bannerSources.Remove(id);
         _targets.Forget(id);
     }
 
@@ -273,8 +284,39 @@ public sealed class FreedesktopNotificationPublisher : IAsyncDisposable
         }
     }
 
+    /// <summary>Closes a banner after everything it shows was read or dismissed.</summary>
+    private void OnNotificationRemoved(uint uid)
+    {
+        uint[] ids;
+        lock (_gate)
+        {
+            _removedSources.Add(uid);
+            foreach (HashSet<uint> sources in _bannerSources.Values)
+            {
+                sources.Remove(uid);
+            }
+
+            ids = _bannerSources.Where(pair => pair.Value.Count == 0).Select(pair => pair.Key).ToArray();
+            foreach (uint id in ids)
+            {
+                ForgetBannerUnlocked(id);
+            }
+        }
+
+        foreach (uint id in ids)
+        {
+            _coalescer.ForgetByNotificationId(id);
+            _ = CloseNotificationAsync(id);
+        }
+    }
+
     private void OnNotificationAdded(AncsNotification notification)
     {
+        lock (_gate)
+        {
+            _removedSources.Remove(notification.Uid);
+        }
+
         if (notification.PreExisting || !BannersEnabled(false) || IsCallNotification(notification))
         {
             return;
@@ -310,6 +352,11 @@ public sealed class FreedesktopNotificationPublisher : IAsyncDisposable
 
             _lockGeneration++;
             ids = [.. _previews];
+            foreach (uint id in ids)
+            {
+                _bannerSources.Remove(id);
+            }
+
             _previews.Clear();
             _windowTokens.Clear();
             _targets.Clear();
@@ -361,7 +408,8 @@ public sealed class FreedesktopNotificationPublisher : IAsyncDisposable
                     appName,
                     title,
                     message);
-                await PublishAsync(summary, body, actions: [], sticky: false, replacesId: 0, hidden: true);
+                await PublishAsync(summary, body, actions: [], sticky: false, replacesId: 0, hidden: true,
+                    source: notification.Uid);
                 return;
             }
 
@@ -381,7 +429,8 @@ public sealed class FreedesktopNotificationPublisher : IAsyncDisposable
                 actions: [],
                 sticky: false,
                 plan.ReplacesId,
-                target: target);
+                target: target,
+                source: notification.Uid);
             _coalescer.Remember(plan.AppIdentifier, id);
         }
         catch (Exception)
@@ -471,7 +520,7 @@ public sealed class FreedesktopNotificationPublisher : IAsyncDisposable
                     body,
                     locked ? [] : CallBannerCopy.Actions(CallPhase.Missed),
                     sticky: false,
-                    replacesId: 0, hidden: locked, call: true, target: target);
+                    replacesId: 0, hidden: locked, call: true, target: target, source: call.AncsUid);
             }
         }
         catch (Exception)
@@ -569,7 +618,8 @@ public sealed class FreedesktopNotificationPublisher : IAsyncDisposable
         uint replacesId,
         bool hidden = false,
         bool call = false,
-        ActivationTarget? target = null)
+        ActivationTarget? target = null,
+        uint? source = null)
     {
         // A hidden banner has no click target, so nothing opens later, after the screen unlocks.
         if (hidden)
@@ -637,14 +687,27 @@ public sealed class FreedesktopNotificationPublisher : IAsyncDisposable
             null);
         lock (_gate)
         {
+            HashSet<uint> sources = _bannerSources.GetValueOrDefault(replacesId) ?? [];
             ForgetBannerUnlocked(replacesId);
             if (id == 0)
             {
                 return 0;
             }
 
-            if (BannersEnabled(call) && (hidden || generation == _lockGeneration))
+            if (source is { } uid && !_removedSources.Contains(uid))
             {
+                sources.Add(uid);
+            }
+
+            // The iPhone may have removed it while the desktop was showing the banner.
+            bool gone = source is not null && sources.Count == 0;
+            if (!gone && BannersEnabled(call) && (hidden || generation == _lockGeneration))
+            {
+                if (source is not null)
+                {
+                    _bannerSources[id] = sources;
+                }
+
                 _bannerCalls[id] = call;
                 if (!hidden)
                 {

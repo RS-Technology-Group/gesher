@@ -364,6 +364,70 @@ public sealed class ExclusivePhoneIntegrationTests
         Assert.False(app.Opened.Reader.TryRead(out _));
     }
 
+    [Fact]
+    public async Task RemovedOnPhone_ClosesBannerOnlyAfterAllItsNotificationsAreGone()
+    {
+        await using IntegrationFixture fixture = await IntegrationFixture.CreateAsync();
+        SessionController session = fixture.Controller;
+        fixture.Session.SetConnected(true);
+        session.Notifications.Apps.Banners = new(true, true);
+        using DBusConnection desktop = new(fixture.Daemon.Address);
+        await desktop.ConnectAsync();
+        FakeDesktop banners = new();
+        desktop.AddMethodHandler(banners);
+        await desktop.RequestNameAsync("org.freedesktop.Notifications", RequestNameOptions.Default);
+        await using Gesher.Daemon.Notifications.FreedesktopNotificationPublisher publisher = new(
+            session.Notifications, session.Calls, session, new FixedScreenLockProbe(false), fixture.Daemon.Address);
+        await publisher.StartAsync(CancellationToken.None);
+        using CancellationTokenSource timeout = new(TimeSpan.FromSeconds(8));
+
+        async Task ShowAsync(uint uid, byte category = 0, string app = "test.app")
+        {
+            Assert.True(session.Notifications.TryAdd(
+                new(uid, category, app, "Synthetic", $"Item {uid}", DateTimeOffset.UtcNow)));
+            _ = await banners.Bodies.Reader.ReadAsync(timeout.Token);
+            await Task.Delay(100, timeout.Token);
+        }
+
+        async Task AssertStaysOpenAsync()
+        {
+            await Task.Delay(200, timeout.Token);
+            Assert.False(banners.ClosedIds.Reader.TryRead(out _));
+        }
+
+        // Two notifications share one banner.
+        await ShowAsync(1);
+        await ShowAsync(2);
+        session.Notifications.Remove(2);
+        await AssertStaysOpenAsync();
+        session.Notifications.Remove(1);
+        Assert.Equal(123u, await banners.ClosedIds.Reader.ReadAsync(timeout.Token));
+
+        // The next banner starts a new count.
+        Assert.True(session.Notifications.TryAdd(new(3, 0, "test.app", "Synthetic", "Item 3", DateTimeOffset.UtcNow)));
+        Assert.DoesNotContain("new", (await banners.Bodies.Reader.ReadAsync(timeout.Token)).Body);
+        await Task.Delay(100, timeout.Token);
+
+        // Losing the connection keeps the banner, even if its identifier is used again.
+        fixture.Session.SetConnected(false);
+        session.Notifications.Clear();
+        fixture.Session.SetConnected(true);
+        Assert.True(session.Notifications.TryAdd(
+            new(3, 0, "other.app", "Synthetic", "Other", DateTimeOffset.UtcNow, preExisting: true)));
+        session.Notifications.Remove(3);
+        await AssertStaysOpenAsync();
+
+        // A missed call closes too.
+        await ShowAsync(4, AncsCategories.MissedCall, AncsCategories.MobilePhoneAppId);
+        session.Notifications.Remove(4);
+        Assert.Equal(123u, await banners.ClosedIds.Reader.ReadAsync(timeout.Token));
+
+        // Removed before the desktop finished showing it.
+        Assert.True(session.Notifications.TryAdd(new(5, 0, "fast.app", "Synthetic", "Fast", DateTimeOffset.UtcNow)));
+        session.Notifications.Remove(5);
+        Assert.Equal(123u, await banners.ClosedIds.Reader.ReadAsync(timeout.Token));
+    }
+
     private sealed class IntegrationFixture : IAsyncDisposable
     {
         private readonly CancellationTokenSource _cts;
