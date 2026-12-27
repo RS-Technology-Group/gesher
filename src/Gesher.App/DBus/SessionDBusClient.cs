@@ -524,6 +524,12 @@ public sealed class SessionDBusClient : IAsyncDisposable
         }, null);
     }
 
+    public Task<bool> GetConnectionBannersAsync(CancellationToken token) =>
+        CallBoolAsync("GetConnectionBanners", token);
+
+    public Task<bool> SetConnectionBannersAsync(bool enabled, CancellationToken token) =>
+        CallBoolAsync("SetConnectionBanners", token, enabled);
+
     public Task<bool> GetAutoReconnectAsync(CancellationToken token) =>
         CallBoolAsync("GetAutoReconnect", token);
 

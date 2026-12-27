@@ -199,6 +199,7 @@ internal static class Catalogs
             ["settings.app_banners"] = "Messages and apps",
             ["settings.app_banners_sub"] = "Notifications still appear in Gesher when off.",
             ["settings.call_banners"] = "Calls",
+            ["settings.connection_banners"] = "Show connection notifications",
             ["settings.banners_error"] = "Desktop banner settings are unavailable.",
             ["settings.blocked_group"] = "Blocked notification apps",
             ["settings.blocked_desc"] =
@@ -442,6 +443,7 @@ internal static class Catalogs
             ["settings.app_banners"] = "Mensagens e aplicativos",
             ["settings.app_banners_sub"] = "Mesmo com os banners desativados, as notificações aparecem no Gesher.",
             ["settings.call_banners"] = "Ligações",
+            ["settings.connection_banners"] = "Mostrar notificações de conexão",
             ["settings.banners_error"] = "As configurações de banners estão indisponíveis.",
             ["settings.blocked_group"] = "Apps de notificação bloqueados",
             ["settings.blocked_desc"] =

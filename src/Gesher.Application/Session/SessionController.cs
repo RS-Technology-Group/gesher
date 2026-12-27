@@ -443,11 +443,18 @@ public sealed class SessionController
 
     public event Action? DesktopBannersChanged;
 
-    public async Task SetDesktopBannersAsync(DesktopBanners banners, CancellationToken cancellationToken)
+    public Task SetDesktopBannersAsync(bool apps, bool calls, CancellationToken cancellationToken) =>
+        UpdateBannersAsync(current => current with { Apps = apps, Calls = calls }, cancellationToken);
+
+    public Task SetConnectionBannersAsync(bool enabled, CancellationToken cancellationToken) =>
+        UpdateBannersAsync(current => current with { Connections = enabled }, cancellationToken);
+
+    private async Task UpdateBannersAsync(Func<DesktopBanners, DesktopBanners> update, CancellationToken cancellationToken)
     {
         await _catalogGate.WaitAsync(cancellationToken);
         try
         {
+            DesktopBanners banners = update(_notifications.Apps.Banners);
             await _appCatalogStore.SaveAsync(_notifications.Apps, cancellationToken, banners);
             _notifications.Apps.Banners = banners;
         }

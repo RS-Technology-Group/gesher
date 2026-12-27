@@ -14,6 +14,10 @@ public static class BannerText
     }
 
     public static string Open => Pick("Open", "Abrir");
+    public static string Connected => Pick("iPhone connected", "iPhone conectado");
+    public static string Disconnected => Pick("iPhone disconnected", "iPhone desconectado");
+    public static string ConnectionReady => Pick("Your phone is connected to Gesher.", "Seu telefone está conectado ao Gesher.");
+    public static string ConnectionLost => Pick("Connection to your phone was lost.", "A conexão com seu telefone foi perdida.");
     public static string NewMessage => Pick("New message", "Nova mensagem");
     public static string UnknownSender => Pick("Unknown", "Desconhecido");
     public static string UnknownCaller => Pick("Unknown caller", "Chamador desconhecido");

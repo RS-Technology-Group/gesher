@@ -1,6 +1,6 @@
 namespace Gesher.Core.Notifications;
 
-public sealed record DesktopBanners(bool Apps = false, bool Calls = true);
+public sealed record DesktopBanners(bool Apps = false, bool Calls = true, bool Connections = false);
 
 public sealed class AppCatalog
 {

@@ -118,6 +118,13 @@ public sealed class GesherSessionDBusHost : IPathMethodHandler, IAsyncDisposable
             <arg direction="in" type="b" name="calls"/>
             <arg direction="out" type="b" name="accepted"/>
           </method>
+          <method name="GetConnectionBanners">
+            <arg direction="out" type="b" name="enabled"/>
+          </method>
+          <method name="SetConnectionBanners">
+            <arg direction="in" type="b" name="enabled"/>
+            <arg direction="out" type="b" name="accepted"/>
+          </method>
           <method name="GetAutoReconnect">
             <arg direction="out" type="b" name="enabled"/>
           </method>
@@ -309,7 +316,7 @@ public sealed class GesherSessionDBusHost : IPathMethodHandler, IAsyncDisposable
             "DismissNotification" => signature == "u",
             "MarkConversationRead" => signature == "as",
             "SetDesktopBanners" => signature == "bb",
-            "SetAutoReconnect" or "SetReconnectPaused" => signature == "b",
+            "SetConnectionBanners" or "SetAutoReconnect" or "SetReconnectPaused" => signature == "b",
             "SetNotificationAppBlocked" => signature == "sb",
             "SetAppPreferences" => signature == "ssbb",
             "ClearNotifications" => signature == "au",
@@ -318,7 +325,7 @@ public sealed class GesherSessionDBusHost : IPathMethodHandler, IAsyncDisposable
                 or "ForgetPhone" or "RefreshAuthorization" or "GetContactCount"
                 or "GetContacts" or "GetMessageCount" or "ClearMemory" or "GetCallState"
                 or "GetNotifications" or "GetMessages" or "GetNotificationApps" or "GetAppPreferences" or "GetDesktopBanners"
-                or "GetAutoReconnect"
+                or "GetConnectionBanners" or "GetAutoReconnect"
                 or "AnswerCall" or "RejectCall" => signature.Length == 0,
             _ => false
         };
@@ -466,10 +473,18 @@ public sealed class GesherSessionDBusHost : IPathMethodHandler, IAsyncDisposable
                     case "SetDesktopBanners":
                     {
                         Reader body = context.Request.GetBodyReader();
-                        await _controller.SetDesktopBannersAsync(new(body.ReadBool(), body.ReadBool()), context.RequestAborted);
+                        await _controller.SetDesktopBannersAsync(body.ReadBool(), body.ReadBool(), context.RequestAborted);
                         ReplyBool(context, true);
                         break;
                     }
+                    case "GetConnectionBanners":
+                        ReplyBool(context, _controller.Notifications.Apps.Banners.Connections);
+                        break;
+                    case "SetConnectionBanners":
+                        await _controller.SetConnectionBannersAsync(
+                            context.Request.GetBodyReader().ReadBool(), context.RequestAborted);
+                        ReplyBool(context, true);
+                        break;
                     case "GetAutoReconnect":
                         ReplyBool(context, _controller.AutoReconnectEnabled);
                         break;
