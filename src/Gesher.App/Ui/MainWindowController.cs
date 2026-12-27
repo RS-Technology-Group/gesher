@@ -51,6 +51,8 @@ public sealed class MainWindowController : IAsyncDisposable
     private readonly Gtk.ListBox _notificationsList;
     private readonly Gtk.ListBox _messagesList;
     private readonly Gtk.ListBox _threadList;
+    private readonly Gtk.ScrolledWindow _threadScroll;
+    private int _messageRevision;
     private readonly Gtk.DropDown _appFilter;
     private readonly Gtk.Stack _notificationsStack;
     private readonly Gtk.Stack _messagesStack;
@@ -395,10 +397,10 @@ public sealed class MainWindowController : IAsyncDisposable
         _threadList.SetMarginEnd(12);
         _threadList.SetMarginBottom(12);
 
-        Gtk.ScrolledWindow threadScrolled = Gtk.ScrolledWindow.New();
-        threadScrolled.SetPolicy(Gtk.PolicyType.Never, Gtk.PolicyType.Automatic);
-        threadScrolled.SetChild(_threadList);
-        threadScrolled.SetVexpand(true);
+        _threadScroll = Gtk.ScrolledWindow.New();
+        _threadScroll.SetPolicy(Gtk.PolicyType.Never, Gtk.PolicyType.External);
+        _threadScroll.SetChild(_threadList);
+        _threadScroll.SetVexpand(true);
 
         _threadReplyButton = Gtk.Button.NewFromIconName("mail-reply-sender-symbolic");
         _threadReplyButton.AddCssClass("flat");
@@ -410,7 +412,7 @@ public sealed class MainWindowController : IAsyncDisposable
 
         Adw.Clamp threadClamp = Adw.Clamp.New();
         threadClamp.SetMaximumSize(560);
-        threadClamp.SetChild(threadScrolled);
+        threadClamp.SetChild(_threadScroll);
 
         Adw.HeaderBar threadHeader = Adw.HeaderBar.New();
         threadHeader.SetShowStartTitleButtons(false);
@@ -836,7 +838,7 @@ public sealed class MainWindowController : IAsyncDisposable
             ReplaceNotifications([]);
         }
 
-        if (state.MessageCount == 0 && _messages.Count > 0)
+        if (state.MessageCount == 0)
         {
             ReplaceMessages([]);
         }
@@ -1363,6 +1365,7 @@ public sealed class MainWindowController : IAsyncDisposable
 
     private void ReplaceMessages(IReadOnlyList<MessageDto> items)
     {
+        _messageRevision++;
         _messages.Clear();
         _messages.AddRange(items);
         RenderMessages();
@@ -1385,6 +1388,7 @@ public sealed class MainWindowController : IAsyncDisposable
 
     private void UpsertMessage(MessageDto message)
     {
+        _messageRevision++;
         int index = _messages.FindIndex(m =>
             string.Equals(m.Handle, message.Handle, StringComparison.Ordinal));
         if (index >= 0)
@@ -1429,6 +1433,7 @@ public sealed class MainWindowController : IAsyncDisposable
         foreach (ConversationSummary item in conversations)
         {
             Adw.ActionRow row = Adw.ActionRow.New();
+            row.SetUseMarkup(false);
             row.SetTitle(item.Title);
             row.SetSubtitle(ConversationListPresenter.RowSubtitle(item, now));
             row.SetSubtitleLines(3);
@@ -1483,6 +1488,7 @@ public sealed class MainWindowController : IAsyncDisposable
         _openConversationKey = summary.Key;
         _threadPage.SetTitle(summary.Title);
         RenderThread(summary.Key);
+        ScrollToLatest();
         if (!string.Equals(_messagesNav.GetVisiblePageTag(), "thread", StringComparison.Ordinal))
         {
             _messagesNav.Push(_threadPage);
@@ -1501,14 +1507,27 @@ public sealed class MainWindowController : IAsyncDisposable
         {
             string who = ConversationListPresenter.ThreadAvatarText(message);
             Adw.ActionRow row = Adw.ActionRow.New();
+            row.SetUseMarkup(false);
             row.SetTitle(ConversationListPresenter.ThreadRowTitle(message));
             row.SetSubtitle(ConversationListPresenter.ThreadRowSubtitle(message, now));
-            row.SetTitleLines(4);
+            row.SetTitleLines(0);
             row.SetSubtitleLines(1);
             row.SetActivatable(false);
             Adw.Avatar avatar = Adw.Avatar.New(28, who, true);
             avatar.SetValign(Gtk.Align.Center);
-            row.AddPrefix(avatar);
+            if (message.IsOutgoing)
+            {
+                row.AddSuffix(avatar);
+                row.SetMarginStart(44);
+                row.SetHalign(Gtk.Align.End);
+            }
+            else
+            {
+                row.AddPrefix(avatar);
+                row.SetMarginEnd(44);
+                row.SetHalign(Gtk.Align.Start);
+            }
+
             _threadList.Append(row);
         }
 
@@ -1559,7 +1578,7 @@ public sealed class MainWindowController : IAsyncDisposable
             return;
         }
 
-        ShowComposeDialog(_openConversationKey);
+        ShowComposeDialog(_openConversationKey, _threadPage.GetTitle());
     }
 
     private async Task OnCallContactAsync(string number)
@@ -1590,7 +1609,7 @@ public sealed class MainWindowController : IAsyncDisposable
         }
     }
 
-    private void ShowComposeDialog(string recipient)
+    private void ShowComposeDialog(string recipient, string displayName)
     {
         if (string.IsNullOrWhiteSpace(recipient))
         {
@@ -1600,62 +1619,49 @@ public sealed class MainWindowController : IAsyncDisposable
             return;
         }
 
-        Gtk.Entry bodyEntry = Gtk.Entry.New();
-        bodyEntry.SetPlaceholderText(UiText.T("msg.compose_placeholder"));
-        bodyEntry.SetHexpand(true);
-        bodyEntry.SetMarginTop(8);
-        bodyEntry.SetMarginBottom(4);
-
-        string to = recipient;
-        Adw.AlertDialog dialog = Adw.AlertDialog.New(
-            UiText.T("msg.compose_title"),
-            recipient);
-        dialog.SetExtraChild(bodyEntry);
-        dialog.AddResponse("cancel", UiText.T("action.cancel"));
-        dialog.AddResponse("send", UiText.T("msg.send"));
-        dialog.SetResponseAppearance("send", Adw.ResponseAppearance.Suggested);
-        dialog.SetDefaultResponse("send");
-        dialog.SetCloseResponse("cancel");
-        void OnComposeResponse(Adw.AlertDialog sender, Adw.AlertDialog.ResponseSignalArgs args)
-        {
-            sender.OnResponse -= OnComposeResponse;
-            if (!string.Equals(args.Response, "send", StringComparison.Ordinal))
-            {
-                return;
-            }
-
-            string body = bodyEntry.GetText() ?? string.Empty;
-            _ = OnSendSmsAsync(to, body);
-        }
-
-        dialog.OnResponse += OnComposeResponse;
-        dialog.Present(_window);
-        bodyEntry.GrabFocus();
+        MessageComposer.Present(_window, displayName, recipient,
+            body => SendAndRefreshAsync(recipient, body));
     }
 
-    private async Task OnSendSmsAsync(string recipient, string body)
+    private async Task<bool> SendAndRefreshAsync(string recipient, string body)
     {
-        if (string.IsNullOrWhiteSpace(body))
+        if (!await _client.SendSmsAsync(recipient, body, CancellationToken.None))
         {
-            return;
+            return false;
         }
 
+        // A failed refresh must never invite a duplicate SMS.
         try
         {
-            bool ok = await _client.SendSmsAsync(recipient, body, CancellationToken.None);
-            if (!ok)
+            while (_state?.PhoneConnected == true)
             {
-                RunOnUi(() => ShowSimpleDialog(
-                    UiText.T("msg.send_failed_title"),
-                    UiText.T("msg.send_failed_body")));
+                int revision = _messageRevision;
+                var messages = await _client.GetMessagesAsync(CancellationToken.None);
+                if (revision != _messageRevision)
+                {
+                    continue;
+                }
+
+                ReplaceMessages(messages);
+                ScrollToLatest();
+                break;
             }
         }
         catch (Exception)
         {
-            RunOnUi(() => ShowSimpleDialog(
-                UiText.T("msg.send_failed_title"),
-                UiText.T("msg.send_failed_body")));
+            // The daemon keeps the confirmed message until the session is cleared.
         }
+
+        return true;
+    }
+
+    private void ScrollToLatest()
+    {
+        RunOnUi(() =>
+        {
+            Gtk.Adjustment adjustment = _threadScroll.GetVadjustment();
+            adjustment.SetValue(adjustment.GetUpper() - adjustment.GetPageSize());
+        });
     }
 
     private void ShowSimpleDialog(string title, string body)
@@ -1820,7 +1826,7 @@ public sealed class MainWindowController : IAsyncDisposable
             messageButton.AddCssClass("flat");
             messageButton.SetValign(Gtk.Align.Center);
             messageButton.Sensitive = number.Length > 0;
-            messageButton.OnClicked += (_, _) => ShowComposeDialog(number);
+            messageButton.OnClicked += (_, _) => ShowComposeDialog(number, title);
             row.AddSuffix(messageButton);
             _contactsList.Append(row);
         }

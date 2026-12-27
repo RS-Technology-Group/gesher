@@ -65,6 +65,21 @@ public sealed class ConversationListPresenterTests
         Assert.Equal(["first", "second"], thread.Select(m => m.Body).ToArray());
     }
 
+    [Fact]
+    public void SentAndReceivedSms_ShareThreadForFormattedNumber()
+    {
+        MessageDto sent = Msg("sent:123", "+15550100", "Test", "Reply", Now);
+        MessageDto received = Msg("ancs:5", "+1 (555) 0100", "Test", "Hi", Now.AddMinutes(-1));
+        MessageDto[] messages = [sent, received];
+        var conversation = Assert.Single(ConversationListPresenter.Build(messages));
+        Assert.Equal("+15550100", conversation.Key);
+        Assert.Equal("Test", conversation.Title);
+        Assert.EndsWith(": Reply", conversation.Preview);
+        Assert.Equal([received, sent], ConversationListPresenter.Thread(messages, conversation.Key));
+        Assert.True(sent.IsOutgoing);
+        Assert.False(received.IsOutgoing);
+    }
+
     private static MessageDto Msg(
         string handle,
         string sender,

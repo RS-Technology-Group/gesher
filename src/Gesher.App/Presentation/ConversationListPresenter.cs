@@ -20,7 +20,7 @@ public static class ConversationListPresenter
                 return new ConversationSummary(
                     Key: g.Key,
                     Title: Title(latest),
-                    Preview: Preview(latest.Body),
+                    Preview: latest.IsOutgoing ? $"{UiText.T("msg.you")}: {Preview(latest.Body)}" : Preview(latest.Body),
                     ReceivedAt: latest.ReceivedAt,
                     MessageCount: g.Count(),
                     IsUnknown: unknown);
@@ -81,20 +81,28 @@ public static class ConversationListPresenter
     public static string ThreadRowSubtitle(MessageDto message, DateTimeOffset now)
     {
         ArgumentNullException.ThrowIfNull(message);
-        return NotificationFeedPresenter.FormatRelative(message.ReceivedAt, now);
+        string time = NotificationFeedPresenter.FormatRelative(message.ReceivedAt, now);
+        return message.IsOutgoing ? $"{UiText.T("msg.you")} · {time}" : time;
     }
 
     public static string ThreadAvatarText(MessageDto message)
     {
         ArgumentNullException.ThrowIfNull(message);
-        return Title(message);
+        return message.IsOutgoing ? UiText.T("msg.you") : Title(message);
     }
 
     private static string ConversationKey(MessageDto message)
     {
         if (!string.IsNullOrWhiteSpace(message.SenderAddress))
         {
-            return message.SenderAddress.Trim();
+            string address = message.SenderAddress.Trim();
+            if (address.All(c => char.IsAsciiDigit(c) || c is '+' or ' ' or '(' or ')' or '-' or '.')
+                && address.Any(char.IsAsciiDigit))
+            {
+                return (address.StartsWith('+') ? "+" : "") + new string(address.Where(char.IsAsciiDigit).ToArray());
+            }
+
+            return address;
         }
 
         return string.IsNullOrWhiteSpace(message.DisplayName)

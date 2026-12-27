@@ -424,12 +424,13 @@ public sealed class SessionController
 
     public Task<bool> SendSmsAsync(string recipient, string body, CancellationToken cancellationToken)
     {
-        if (!_sessionState.PhoneConnected)
+        if (!_sessionState.PhoneConnected || _registry.Current is not { } phone ||
+            !PhoneNumberNormalizer.TryNormalize(recipient, out string number))
         {
             return Task.FromResult(false);
         }
 
-        return _messages.SendSmsAsync(recipient, body, cancellationToken);
+        return _messages.SendSmsAsync(phone.DeviceId, number, body, _clock, cancellationToken);
     }
 
     public async Task RefreshAuthorizationAsync(CancellationToken cancellationToken)
