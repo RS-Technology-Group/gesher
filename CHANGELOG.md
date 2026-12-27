@@ -6,6 +6,9 @@
 - Remove generated coverage data from version control.
 - Align locked restores with Linux publishing and enforce dependency, secret, coverage and mutation checks.
 - Document temporary transfer files and diagnostic privacy limits.
+- Build the Debian package reproducibly from locked dependencies and include license notices.
+- Require clean Lintian results and test package install, upgrade and removal in CI.
+- Restart enabled user services on upgrade and stop them on removal.
 
 ## 0.1.0
 
