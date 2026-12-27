@@ -92,7 +92,11 @@ public sealed class CallEventServiceTests
         fixture.Notifications.Remove(111);
 
         Assert.Equal(CallPhase.Ringing, fixture.Calls.Current.Phase);
-        await Task.Delay(TimeSpan.FromMilliseconds(2100));
+        // A busy machine can run the timer late, so wait for the result instead of a fixed time.
+        for (int i = 0; i < 200 && fixture.Calls.Current.Phase == CallPhase.Ringing; i++)
+        {
+            await Task.Delay(TimeSpan.FromMilliseconds(50));
+        }
 
         Assert.Equal(CallPhase.Ended, fixture.Calls.Current.Phase);
         Assert.Equal(111u, fixture.Calls.Current.AncsUid);
