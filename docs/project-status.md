@@ -78,7 +78,8 @@ Mudanças da branch `feat/messages-and-desktop-banners`:
 - [x] Criar o job de CI que gera e valida o `.deb` (ainda não executado no GitHub).
 - [x] Testar instalação, atualização e remoção em contêiner.
 - [ ] Testar o pacote em VM com systemd, GNOME e Bluetooth reais.
-- [ ] Definir a versão do próximo pacote. A versão 0.1.0 já foi publicada com outro conteúdo.
+- [x] Definir a versão do próximo pacote: mantida em 0.1.0 por decisão do proprietário.
+- [ ] Substituir o `.deb` e o `SHA256SUMS` da release v0.1.0 pelo pacote novo, com autorização.
 - [ ] Corrigir o isolamento do serviço (ver riscos).
 - [ ] Anexar SBOM e assinatura à release.
 
