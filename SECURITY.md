@@ -55,7 +55,7 @@ Any process in the same user session can call `dev.gesher.Daemon` if it can talk
 | Commands | Request SMS, dial, answer, reject, enrollment confirmation or removal subject to daemon state and phone permissions. |
 | Broadcasts | Subscribe to message, notification, state and call signals without opening the GTK app. |
 
-The daemon checks login1 for a stable, active, local Wayland or X11 session. It masks new previews and omits banner actions on timeout or uncertainty. A systemd user service may lack a session for its PID, leaving previews masked even when unlocked. On GNOME screen activation Gesher asks the notification server to close outstanding previews. This does not revoke bus access or guarantee removal from desktop history.
+The daemon checks the user's primary graphical session in login1. It must be stable, active, unlocked and local, on Wayland or X11. It masks new previews and omits banner actions on timeout or uncertainty. On GNOME screen activation Gesher asks the notification server to close outstanding previews. This does not revoke bus access or guarantee removal from desktop history.
 
 An isolated test with a second client confirmed that it can read the contact count and clear synthetic session data. Rejecting malformed calls does not authenticate a client.
 
