@@ -41,7 +41,17 @@ Nothing is uploaded. There is no telemetry, crash reporter, or phone-home networ
 
 ## Trust boundary (session D-Bus)
 
-Any process in the same user session can call `dev.gesher.Daemon` if it can talk to the session bus. Treat the desktop session as trusted; lock the screen when away.
+Any process in the same user session can call `dev.gesher.Daemon` if it can talk to the session bus. Only run Gesher in a trusted desktop session. The registered phone limits the source of Bluetooth data. It does not authenticate the desktop client.
+
+| Exposure | What a local process with session bus access can do |
+| --- | --- |
+| Reads | Request contacts, messages, notifications, registration state and call information. |
+| Commands | Request SMS, dial, answer, reject, enrollment confirmation or removal subject to daemon state and phone permissions. |
+| Broadcasts | Subscribe to message, notification, state and call signals without opening the GTK app. |
+
+Screen locking affects desktop previews. It does not revoke bus access or erase older notifications. When login1 cannot resolve the daemon PID to an active session, previews stay masked even on an unlocked desktop.
+
+A same-user UID check alone cannot distinguish desktop clients. Directed signals would reduce passive exposure but leave method calls accessible. Requiring user confirmation through a trusted interaction for sensitive commands needs separate design and usability review. Neither protection is currently enforced.
 
 ## Release checks
 
