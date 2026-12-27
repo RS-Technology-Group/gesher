@@ -262,6 +262,101 @@ public sealed class ExclusivePhoneIntegrationTests
         Assert.Equal("New notification", preview.Body);
     }
 
+    [Fact]
+    public async Task NotificationClick_OpensMatchingTargetOnceAndNeverActsOnCalls()
+    {
+        await using IntegrationFixture fixture = await IntegrationFixture.CreateAsync();
+        await fixture.EnrollRegisteredAsync(RegisteredAddress, "iPhone");
+        SessionController session = fixture.Controller;
+        fixture.Session.SetConnected(true);
+        session.Notifications.Apps.Banners = new(true, true);
+        ExclusivePhoneRegistry registry = new();
+        Assert.True(registry.TryRegister(DeviceId.FromBondKey(RegisteredAddress), "iPhone"));
+        _ = new AncsMessageBridge(session.Notifications, session.Messages, registry);
+        using DBusConnection desktop = new(fixture.Daemon.Address);
+        await desktop.ConnectAsync();
+        FakeDesktop banners = new();
+        FakeApp app = new();
+        desktop.AddMethodHandler(banners);
+        desktop.AddMethodHandler(app);
+        await desktop.RequestNameAsync("org.freedesktop.Notifications", RequestNameOptions.Default);
+        await desktop.RequestNameAsync("org.gnome.ScreenSaver", RequestNameOptions.Default);
+        await desktop.RequestNameAsync("dev.gesher.App", RequestNameOptions.Default);
+        await using Gesher.Daemon.Notifications.FreedesktopNotificationPublisher publisher = new(
+            session.Notifications, session.Calls, session, new FixedScreenLockProbe(false), fixture.Daemon.Address);
+        await publisher.StartAsync(CancellationToken.None);
+        using CancellationTokenSource timeout = new(TimeSpan.FromSeconds(8));
+
+        async Task<string> ClickAsync()
+        {
+            Assert.Equal("default", (await banners.Actions.Reader.ReadAsync(timeout.Token))[0]);
+            await Task.Delay(100, timeout.Token);
+            FakeDesktop.Click(desktop);
+            (string action, string code, string token) = await app.Opened.Reader.ReadAsync(timeout.Token);
+            Assert.Equal(("open-target", "synthetic-window-token"), (action, token));
+            Assert.Matches("^[0-9A-F]{32}$", code);
+            return code;
+        }
+
+        // SMS opens its conversation. A code works once.
+        Assert.True(session.Notifications.TryAdd(
+            new(1, 0, "com.apple.MobileSMS", "Synthetic", "Hello", DateTimeOffset.UtcNow)));
+        string sms = await ClickAsync();
+        Assert.Equal(("message", "ancs:1"), await publisher.ResolveActivationAsync(sms));
+        Assert.Equal(("status", ""), await publisher.ResolveActivationAsync(sms));
+
+        // Other apps, including WhatsApp, open Notifications.
+        Assert.True(session.Notifications.TryAdd(
+            new(2, 0, "net.whatsapp.WhatsApp", "Synthetic", "Hello", DateTimeOffset.UtcNow)));
+        Assert.Equal(("notification", "2"), await publisher.ResolveActivationAsync(await ClickAsync()));
+
+        // A removed item, and an identifier reused after a reconnect, open Status.
+        Assert.True(session.Notifications.TryAdd(new(3, 0, "test.app", "A", "Old", DateTimeOffset.UtcNow)));
+        string removed = await ClickAsync();
+        session.Notifications.Remove(3);
+        Assert.Equal(("status", ""), await publisher.ResolveActivationAsync(removed));
+        Assert.True(session.Notifications.TryAdd(new(4, 0, "test.app", "A", "Before", DateTimeOffset.UtcNow)));
+        string stale = await ClickAsync();
+        fixture.Session.SetConnected(false);
+        fixture.Session.SetConnected(true);
+        Assert.Equal(("status", ""), await publisher.ResolveActivationAsync(stale));
+
+        // Clicking the body of a call shows the call and does not answer or reject it.
+        session.Calls.NotifyIncoming("Synthetic caller");
+        string call = await ClickAsync();
+        Assert.Equal(Gesher.Core.Calls.CallPhase.Ringing, session.CurrentCall.Phase);
+        Assert.Equal(("call", ""), await publisher.ResolveActivationAsync(call));
+
+        // The same code must not open the next call.
+        session.Calls.NotifyHangup();
+        session.Calls.NotifyIncoming("First");
+        string first = await ClickAsync();
+        session.Calls.NotifyHangup();
+        session.Calls.NotifyIncoming("Second");
+        Assert.Equal(("status", ""), await publisher.ResolveActivationAsync(first));
+        _ = await ClickAsync();
+        session.Calls.NotifyHangup();
+
+        // Turning banners off after the click opens nothing.
+        Assert.True(session.Notifications.TryAdd(new(5, 0, "test.app", "A", "Muted", DateTimeOffset.UtcNow)));
+        string disabled = await ClickAsync();
+        session.Notifications.Apps.Banners = new(false, true);
+        Assert.Equal(("", ""), await publisher.ResolveActivationAsync(disabled));
+        session.Notifications.Apps.Banners = new(true, true);
+
+        // Locking cancels pending clicks, and a masked banner has no click target.
+        Assert.True(session.Notifications.TryAdd(new(6, 0, "test.app", "A", "Private", DateTimeOffset.UtcNow)));
+        string locked = await ClickAsync();
+        FakeDesktop.Lock(desktop);
+        await Task.Delay(100, timeout.Token);
+        Assert.Equal(("", ""), await publisher.ResolveActivationAsync(locked));
+        Assert.True(session.Notifications.TryAdd(new(7, 0, "test.app", "A", "Private", DateTimeOffset.UtcNow)));
+        Assert.Empty(await banners.Actions.Reader.ReadAsync(timeout.Token));
+        FakeDesktop.Click(desktop);
+        await Task.Delay(100, timeout.Token);
+        Assert.False(app.Opened.Reader.TryRead(out _));
+    }
+
     private sealed class IntegrationFixture : IAsyncDisposable
     {
         private readonly CancellationTokenSource _cts;

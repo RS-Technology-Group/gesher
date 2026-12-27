@@ -21,46 +21,28 @@ AppSettingsStore settings = new(AppSettingsStore.DefaultPath);
 MainWindowController? controller = null;
 StatusNotifierTray? tray = null;
 SessionStateDto? lastState = null;
-bool holding = false;
+bool activated = false;
+
+Gio.SimpleAction openTarget = Gio.SimpleAction.New(AppActivation.OpenTargetAction, GLib.VariantType.New("s"));
+openTarget.OnActivate += (sender, args) =>
+{
+    if (args.Parameter?.GetString(out _) is { Length: > 0 } code)
+    {
+        EnsureController().OpenActivation(code);
+    }
+};
+app.AddAction(openTarget);
 
 app.OnActivate += (sender, args) =>
 {
-    Adw.Application adw = (Adw.Application)sender;
-    if (controller is not null)
+    // Only the first start can stay in the background. Later ones come from the launcher.
+    bool show = activated || options.ShouldShowWindow(settings.Current);
+    activated = true;
+    MainWindowController window = EnsureController();
+    if (show)
     {
-        controller.OpenWindow();
-        return;
+        window.OpenWindow();
     }
-
-    controller = new MainWindowController(adw, new SessionDBusClient(), settings)
-    {
-        TrayAvailable = () => tray?.IsAvailable == true
-    };
-    controller.Window.SetIconName("gesher");
-    if (!holding)
-    {
-        adw.Hold();
-        holding = true;
-    }
-
-    controller.TrayIconChanged += show => _ = show ? ShowTrayAsync(controller) : HideTrayAsync();
-    controller.StateApplied += state =>
-    {
-        lastState = state;
-        tray?.UpdateState(state);
-    };
-
-    if (options.ShouldShowWindow(settings.Current))
-    {
-        controller.OpenWindow();
-    }
-
-    if (settings.Current.ShowTrayIcon)
-    {
-        _ = ShowTrayAsync(controller);
-    }
-
-    _ = controller.StartAsync();
 };
 
 app.OnShutdown += (sender, args) =>
@@ -74,6 +56,36 @@ app.OnShutdown += (sender, args) =>
 };
 
 return app.RunWithSynchronizationContext(null);
+
+MainWindowController EnsureController()
+{
+    if (controller is not null)
+    {
+        return controller;
+    }
+
+    MainWindowController created = new(app, new SessionDBusClient(), settings)
+    {
+        TrayAvailable = () => tray?.IsAvailable == true
+    };
+    controller = created;
+    created.Window.SetIconName("gesher");
+    app.Hold();
+    created.TrayIconChanged += show => _ = show ? ShowTrayAsync(created) : HideTrayAsync();
+    created.StateApplied += state =>
+    {
+        lastState = state;
+        tray?.UpdateState(state);
+    };
+
+    if (settings.Current.ShowTrayIcon)
+    {
+        _ = ShowTrayAsync(created);
+    }
+
+    _ = created.StartAsync();
+    return created;
+}
 
 async Task ShowTrayAsync(MainWindowController windowController)
 {

@@ -8,6 +8,19 @@ public sealed class ConversationListPresenterTests
     private static readonly DateTimeOffset Now = new(2026, 10, 23, 19, 0, 0, TimeSpan.Zero);
 
     [Fact]
+    public void FindByHandle_ReturnsConversationOfThatMessage()
+    {
+        MessageDto[] messages =
+        [
+            new() { Handle = "ancs:1", DisplayName = "Synthetic A", Body = "One" },
+            new() { Handle = "ancs:2", DisplayName = "Synthetic B", Body = "Two" }
+        ];
+
+        Assert.Equal("Synthetic A", ConversationListPresenter.FindByHandle(messages, "ancs:1")?.Title);
+        Assert.Null(ConversationListPresenter.FindByHandle(messages, "ancs:3"));
+    }
+
+    [Fact]
     public void Build_GroupsBySender_OrdersByLatest()
     {
         MessageDto[] messages =

@@ -69,6 +69,8 @@ for unit in gesher gesher-app; do
     "${PACKAGING}/systemd/${unit}.service" > "${STAGE}/usr/lib/systemd/user/${unit}.service"
 done
 
+install -D -m 0644 "${PACKAGING}/usr/share/dbus-1/services/dev.gesher.App.service" \
+  "${STAGE}/usr/share/dbus-1/services/dev.gesher.App.service"
 install -D -m 0644 "${PACKAGING}/usr/share/applications/dev.gesher.App.desktop" \
   "${STAGE}/usr/share/applications/dev.gesher.App.desktop"
 install -D -m 0644 "${PACKAGING}/apparmor/gesher.daemon" "${STAGE}/etc/apparmor.d/gesher.daemon"

@@ -421,6 +421,25 @@ public sealed class SessionDBusClient : IAsyncDisposable
             static (Message message, object? _) => message.GetBodyReader().ReadBool(), null);
     }
 
+    public async Task<(string Kind, string Key)> ResolveActivationAsync(string code, CancellationToken token)
+    {
+        await ConnectAsync(token);
+        MessageBuffer request;
+        {
+            using MessageWriter writer = _connection.GetMessageWriter();
+            writer.WriteMethodCallHeader(destination: SessionDBusNames.Service, path: SessionDBusNames.Path,
+                @interface: SessionDBusNames.Interface, member: "ResolveActivation", signature: "s");
+            writer.WriteString(code);
+            request = writer.CreateMessage();
+        }
+
+        return await _connection.CallMethodAsync(request, static (Message message, object? _) =>
+        {
+            Reader reader = message.GetBodyReader();
+            return (reader.ReadString(), reader.ReadString());
+        }, null);
+    }
+
     public Task<bool> GetAutoReconnectAsync(CancellationToken token) =>
         CallBoolAsync("GetAutoReconnect", token);
 
