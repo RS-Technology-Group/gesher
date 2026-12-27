@@ -33,6 +33,7 @@ public sealed class ScreenLockTests
 
     [Theory]
     [InlineData("tty", false)]
+    [InlineData("none", false)]
     [InlineData("wayland", true)]
     [InlineData("timeout", false)]
     public async Task UntrustedOrUnresponsiveSession_HidesPreview(string type, bool remote)
@@ -60,30 +61,33 @@ public sealed class ScreenLockTests
                 return new ValueTask(DelayReplyAsync(context));
             }
 
-            if (context.Request.MemberAsString == "GetSessionByPID")
+            // Like login1, reject PID lookups from a systemd user service.
+            if (context.Request.MemberAsString != "Get")
             {
-                using MessageWriter writer = context.CreateReplyWriter("o");
-                writer.WriteObjectPath(changed && ++_queries > 1 ? Path + "/session/two" : Path + "/session/one");
-                context.Reply(writer.CreateMessage());
+                context.ReplyError("org.freedesktop.login1.NoSessionForPID", "No session");
+                return ValueTask.CompletedTask;
             }
-            else
+
+            Reader reader = context.Request.GetBodyReader();
+            _ = reader.ReadString();
+            string property = reader.ReadString();
+            using MessageWriter writer = context.CreateReplyWriter("v");
+            writer.WriteVariant(property switch
             {
-                Reader reader = context.Request.GetBodyReader();
-                _ = reader.ReadString();
-                string property = reader.ReadString();
-                using MessageWriter writer = context.CreateReplyWriter("v");
-                writer.WriteVariant(property switch
-                {
-                    "Type" => VariantValue.String(type),
-                    "Remote" => VariantValue.Bool(remote),
-                    "Active" => VariantValue.Bool(active),
-                    "LockedHint" => VariantValue.Bool(locked),
-                    _ => throw new InvalidOperationException()
-                });
-                context.Reply(writer.CreateMessage());
-            }
+                "Display" when type == "none" => Display("", "/"),
+                "Display" => Display("1", changed && ++_queries > 1 ? Path + "/session/two" : Path + "/session/one"),
+                "Type" => VariantValue.String(type),
+                "Remote" => VariantValue.Bool(remote),
+                "Active" => VariantValue.Bool(active),
+                "LockedHint" => VariantValue.Bool(locked),
+                _ => throw new InvalidOperationException()
+            });
+            context.Reply(writer.CreateMessage());
             return ValueTask.CompletedTask;
         }
+
+        private static VariantValue Display(string id, string path) =>
+            VariantValue.Struct(VariantValue.String(id), VariantValue.ObjectPath(path));
 
         private static async Task DelayReplyAsync(MethodContext context)
         {

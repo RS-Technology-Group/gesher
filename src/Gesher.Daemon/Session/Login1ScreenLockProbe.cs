@@ -6,8 +6,9 @@ namespace Gesher.Daemon.Session;
 public sealed class Login1ScreenLockProbe : IScreenLockProbe
 {
     private const string Service = "org.freedesktop.login1";
-    private const string ManagerPath = "/org/freedesktop/login1";
-    private const string ManagerInterface = "org.freedesktop.login1.Manager";
+    // login1 resolves "self" to the calling user.
+    private const string UserPath = "/org/freedesktop/login1/user/self";
+    private const string UserInterface = "org.freedesktop.login1.User";
     private const string SessionInterface = "org.freedesktop.login1.Session";
     private const string PropertiesInterface = "org.freedesktop.DBus.Properties";
 
@@ -44,37 +45,13 @@ public sealed class Login1ScreenLockProbe : IScreenLockProbe
             || path != await ResolveSessionPathAsync(connection);
     }
 
-    private static async Task<string> ResolveSessionPathAsync(DBusConnection connection)
-    {
-        uint pid = (uint)Environment.ProcessId;
-        MessageBuffer request;
-        {
-            MessageWriter writer = connection.GetMessageWriter();
-            try
-            {
-                writer.WriteMethodCallHeader(
-                    destination: Service,
-                    path: ManagerPath,
-                    @interface: ManagerInterface,
-                    signature: "u",
-                    member: "GetSessionByPID");
-                writer.WriteUInt32(pid);
-                request = writer.CreateMessage();
-            }
-            finally
-            {
-                writer.Dispose();
-            }
-        }
+    // A systemd user service belongs to no session, so a lookup by PID fails even on an unlocked desktop.
+    // Without a graphical session, Display is empty or a terminal and the caller hides previews.
+    private static async Task<string> ResolveSessionPathAsync(DBusConnection connection) =>
+        (await GetPropertyAsync(connection, UserPath, "Display", UserInterface)).GetItem(1).GetObjectPathAsString();
 
-        string path = await connection.CallMethodAsync(
-            request,
-            static (Message message, object? _) => message.GetBodyReader().ReadObjectPathAsString(),
-            null);
-        return path;
-    }
-
-    private static async Task<VariantValue> GetPropertyAsync(DBusConnection connection, string sessionPath, string property)
+    private static async Task<VariantValue> GetPropertyAsync(DBusConnection connection, string path, string property,
+        string propertyInterface = SessionInterface)
     {
         MessageBuffer request;
         {
@@ -83,11 +60,11 @@ public sealed class Login1ScreenLockProbe : IScreenLockProbe
             {
                 writer.WriteMethodCallHeader(
                     destination: Service,
-                    path: sessionPath,
+                    path: path,
                     @interface: PropertiesInterface,
                     signature: "ss",
                     member: "Get");
-                writer.WriteString(SessionInterface);
+                writer.WriteString(propertyInterface);
                 writer.WriteString(property);
                 request = writer.CreateMessage();
             }
