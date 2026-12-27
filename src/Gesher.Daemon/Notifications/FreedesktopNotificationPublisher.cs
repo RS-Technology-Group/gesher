@@ -275,7 +275,7 @@ public sealed class FreedesktopNotificationPublisher : IAsyncDisposable
 
     private void OnNotificationAdded(AncsNotification notification)
     {
-        if (!BannersEnabled(false) || IsCallNotification(notification))
+        if (notification.PreExisting || !BannersEnabled(false) || IsCallNotification(notification))
         {
             return;
         }

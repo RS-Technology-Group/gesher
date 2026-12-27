@@ -18,6 +18,7 @@
 - Add settings for the tray icon, closing to the tray, starting at login and starting in the background.
 - Reconnect to the registered phone with growing intervals. A setting turns this off. Disconnecting, forgetting the phone or quitting stops it.
 - Click a desktop notification to open its conversation, notification or call in Gesher, even when the app is closed. Nothing opens while the screen is locked.
+- Stop showing the same iPhone notifications again every 45 seconds. Notifications already on the iPhone when Gesher connects are listed without a banner.
 - Fix the missing or leftover tray icon on Ubuntu.
 - Keep looking for the daemon instead of asking to reopen the app.
 

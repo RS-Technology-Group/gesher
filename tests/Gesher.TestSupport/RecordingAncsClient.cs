@@ -8,6 +8,8 @@ public sealed class RecordingAncsClient : IAncsClient
 
     public bool IsStarted { get; private set; }
 
+    public int StartCount { get; private set; }
+
     public bool PerformResult { get; set; } = true;
 
     public IReadOnlyList<(uint Uid, bool Positive)> Actions => _actions;
@@ -15,6 +17,7 @@ public sealed class RecordingAncsClient : IAncsClient
     public Task StartAsync(CancellationToken cancellationToken)
     {
         IsStarted = true;
+        StartCount++;
         return Task.CompletedTask;
     }
 

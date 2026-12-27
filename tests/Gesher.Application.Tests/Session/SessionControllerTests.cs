@@ -117,6 +117,26 @@ public sealed class SessionControllerTests
     }
 
     [Fact]
+    public async Task EnsureSessionHealth_KeepsWorkingSubscription_AndRestoresBrokenOne()
+    {
+        string bondKey = "02:00:00:00:00:01";
+        RecordingAncsClient ancs = new();
+        Fixture fixture = await Fixture.CreateRegisteredAsync(
+            bondKey, ancs, new FixedResourceProbe(ResourceKind.Notifications, AuthorizationStatus.Authorized));
+        fixture.Inventory.Set(new DiscoveredDevice(DeviceId.FromBondKey(bondKey), "iPhone", paired: true, connected: true));
+        fixture.Session.SetConnected(true);
+        await ancs.StartAsync(CancellationToken.None);
+
+        // The first check refreshes the permissions. That must not subscribe again.
+        await fixture.Controller.EnsureSessionHealthAsync(CancellationToken.None);
+        Assert.Equal(1, ancs.StartCount);
+
+        await ancs.StopAsync(CancellationToken.None);
+        await fixture.Controller.EnsureSessionHealthAsync(CancellationToken.None);
+        Assert.Equal(2, ancs.StartCount);
+    }
+
+    [Fact]
     public async Task EnsureSessionHealth_ClearsConnected_WhenInventorySaysDisconnected()
     {
         string bondKey = "02:00:00:00:00:01";

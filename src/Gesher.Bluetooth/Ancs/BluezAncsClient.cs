@@ -25,7 +25,7 @@ public sealed class BluezAncsClient : IAncsClient, IAsyncDisposable
     private readonly IClock _clock;
     private readonly object _gate = new();
     private readonly ConcurrentDictionary<uint, List<byte>> _attributeBuffers = new();
-    private readonly ConcurrentDictionary<uint, byte> _pendingCategories = new();
+    private readonly ConcurrentDictionary<uint, (byte CategoryId, bool PreExisting)> _pendingEvents = new();
     private readonly ConcurrentDictionary<uint, CancellationTokenSource> _attributeFlushDelays = new();
     private const int AttributeFlushDelayMs = 450;
     private const int AttributeFlushDelayAppOnlyMs = 1800;
@@ -174,7 +174,7 @@ public sealed class BluezAncsClient : IAncsClient, IAsyncDisposable
 
         _attributeFlushDelays.Clear();
         _attributeBuffers.Clear();
-        _pendingCategories.Clear();
+        _pendingEvents.Clear();
         if (ns is not null)
         {
             try { await StopNotifyAsync(ns); } catch (DBusExceptionBase) { }
@@ -253,7 +253,7 @@ public sealed class BluezAncsClient : IAncsClient, IAsyncDisposable
             !AncsEventParser.TryParseNotificationSource(
                 value,
                 out byte eventId,
-                out _,
+                out byte eventFlags,
                 out byte categoryId,
                 out _,
                 out uint uid))
@@ -265,7 +265,7 @@ public sealed class BluezAncsClient : IAncsClient, IAsyncDisposable
         {
             _notifications.Remove(uid);
             _attributeBuffers.TryRemove(uid, out _);
-            _pendingCategories.TryRemove(uid, out _);
+            _pendingEvents.TryRemove(uid, out _);
             return;
         }
 
@@ -274,7 +274,7 @@ public sealed class BluezAncsClient : IAncsClient, IAsyncDisposable
             return;
         }
 
-        _pendingCategories[uid] = categoryId;
+        _pendingEvents[uid] = (categoryId, (eventFlags & AncsEventParser.FlagPreExisting) != 0);
         _attributeBuffers[uid] = [];
         try
         {
@@ -283,7 +283,7 @@ public sealed class BluezAncsClient : IAncsClient, IAsyncDisposable
         catch (DBusExceptionBase)
         {
             _attributeBuffers.TryRemove(uid, out _);
-            _pendingCategories.TryRemove(uid, out _);
+            _pendingEvents.TryRemove(uid, out _);
         }
     }
 
@@ -431,15 +431,16 @@ public sealed class BluezAncsClient : IAncsClient, IAsyncDisposable
         }
 
         CancelAttributeFlush(uid);
-        _pendingCategories.TryRemove(uid, out byte categoryId);
+        _pendingEvents.TryRemove(uid, out (byte CategoryId, bool PreExisting) pending);
         DateTimeOffset receivedAt = occurredAt ?? _clock.UtcNow;
         _notifications.TryAdd(new AncsNotification(
             uid,
-            categoryId,
+            pending.CategoryId,
             app,
             title,
             message,
-            receivedAt));
+            receivedAt,
+            pending.PreExisting));
     }
 
     private async Task EnsureLeConnectedAsync(string devicePath)

@@ -551,25 +551,33 @@ public sealed class SessionController
 
         if (_authorization.Get(ResourceKind.Notifications) == AuthorizationStatus.Authorized)
         {
-            bool healthy = false;
-            try
-            {
-                healthy = await _ancs.IsHealthyAsync(cancellationToken);
-            }
-            catch (Exception ex) when (ex is not OperationCanceledException)
-            {
-            }
+            await EnsureAncsRunningAsync(cancellationToken);
+        }
+    }
 
-            if (!healthy)
-            {
-                try
-                {
-                    await _ancs.StartAsync(cancellationToken);
-                }
-                catch (Exception ex) when (ex is not OperationCanceledException)
-                {
-                }
-            }
+    /// <summary>Subscribing again makes the iPhone resend every notification, so keep a working subscription.</summary>
+    private async Task EnsureAncsRunningAsync(CancellationToken cancellationToken)
+    {
+        bool healthy = false;
+        try
+        {
+            healthy = await _ancs.IsHealthyAsync(cancellationToken);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+        }
+
+        if (healthy)
+        {
+            return;
+        }
+
+        try
+        {
+            await _ancs.StartAsync(cancellationToken);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
         }
     }
 
@@ -757,13 +765,7 @@ public sealed class SessionController
             return;
         }
 
-        try
-        {
-            await _ancs.StartAsync(cancellationToken);
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException)
-        {
-        }
+        await EnsureAncsRunningAsync(cancellationToken);
     }
 
     private async Task ClearSessionMemoryAsync(CancellationToken cancellationToken)

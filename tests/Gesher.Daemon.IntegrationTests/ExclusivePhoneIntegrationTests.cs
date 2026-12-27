@@ -298,6 +298,13 @@ public sealed class ExclusivePhoneIntegrationTests
             return code;
         }
 
+        // Notifications already on the phone are listed without a banner.
+        Assert.True(session.Notifications.TryAdd(
+            new(90, 0, "test.app", "Synthetic", "Old", DateTimeOffset.UtcNow, preExisting: true)));
+        await Task.Delay(200, timeout.Token);
+        Assert.False(banners.Bodies.Reader.TryRead(out _));
+        Assert.Equal(1, session.Notifications.Inbox.Count);
+
         // SMS opens its conversation. A code works once.
         Assert.True(session.Notifications.TryAdd(
             new(1, 0, "com.apple.MobileSMS", "Synthetic", "Hello", DateTimeOffset.UtcNow)));

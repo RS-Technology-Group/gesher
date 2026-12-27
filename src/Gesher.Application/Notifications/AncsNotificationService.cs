@@ -29,6 +29,12 @@ public sealed class AncsNotificationService
             return false;
         }
 
+        // The iPhone sends the same notification again after a new subscription or a minor update.
+        if (_inbox.Snapshot.Any(item => item.HasSameContent(notification)))
+        {
+            return true;
+        }
+
         if (!_inbox.TryAdd(notification))
         {
             return false;
