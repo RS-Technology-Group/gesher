@@ -1,14 +1,14 @@
 # Gesher
 
-Secure Bluetooth bridge between one iPhone and a Linux notebook: contacts, notifications/messages (ANCS), and calls — **no cloud, no network, no message bodies on disk**.
+Experimental Bluetooth bridge between one iPhone and a Linux notebook: contacts, notifications/messages (ANCS), and calls.
 
-**Status:** pre-1.0 / experimental. Do not use for high-risk data until the Fase 7 security review is public.
+**Status:** pre-1.0 / experimental. Do not use for high-risk data while independent review is pending.
 
 ## Security (read first)
 
 - One registered phone per notebook (1:1). Other paired phones are ignored.
-- Contacts, messages, and notification text live **only in RAM** for the session. Disconnect, Forget, or restarting the daemon clears them.
-- On disk: phone registration metadata under `~/.config/gesher` (no SMS/notification bodies).
+- Gesher keeps session data in memory. Bluetooth transfers (MAP and PBAP) use temporary files that may reach disk or survive an interruption.
+- Registration and app preferences persist. Other processes on the session bus can access the daemon. Notification previews may be visible if lock detection fails.
 - No telemetry. Gesher does not open network sockets for its own features.
 - iPhone permissions are required: **Sync Contacts**, **Show Message Notifications**, **Share System Notifications** (Settings → Bluetooth → this computer).
 - Optional root scripts only configure BlueZ (`configure-adapter-class.sh`, `configure-ancs-ble.sh`). The daemon never elevates.
@@ -19,7 +19,7 @@ See [SECURITY.md](SECURITY.md) for reporting vulnerabilities and data handling.
 
 | Feature | v1 behavior |
 | --- | --- |
-| Message history | Current session only; nothing after daemon restart |
+| Message history | The inbox resets when the daemon restarts |
 | Incoming messages | ANCS alerts (full MAP inbox not the primary path) |
 | Outbound SMS | MAP `SendSms` when **Show Message Notifications** is on |
 | Dial / answer | HFP + PipeWire; Answer on GNOME banner |
@@ -54,9 +54,9 @@ sudo /usr/lib/gesher/scripts/configure-ancs-ble.sh
 
 First-run steps on the iPhone: [docs/first-use.md](docs/first-use.md).
 
-## Diagnose (safe to paste)
+## Diagnostics
 
-No names, numbers, or message text:
+Review output before sharing. Remove Bluetooth addresses, device names and other personal information.
 
 ```bash
 ./scripts/gesher-diagnose.sh
@@ -68,8 +68,9 @@ Troubleshooting: [docs/troubleshooting.md](docs/troubleshooting.md).
 ## Development
 
 ```bash
-dotnet build Gesher.slnx -c Release
-dotnet test Gesher.slnx -c Release
+dotnet restore Gesher.slnx --locked-mode
+dotnet build Gesher.slnx -c Release --no-restore
+dotnet test Gesher.slnx -c Release --no-build
 ./scripts/build-deb.sh
 ```
 

@@ -5,6 +5,9 @@ on:
     branches: [main]
   pull_request:
 
+permissions:
+  contents: read
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -19,28 +22,53 @@ jobs:
         run: dotnet build Gesher.slnx --configuration Release --no-restore
       - name: Test
         run: dotnet test Gesher.slnx --configuration Release --no-build --verbosity normal
-      - name: Vulnerable packages
+      - name: Coverage gate
+        run: dotnet test tests/Gesher.Core.Tests -c Release --no-restore -p:CoverageGate=true
+      - name: Reject any direct or transitive advisory
         run: |
           set -euo pipefail
-          out="$(dotnet list package --vulnerable --include-transitive 2>&1 || true)"
-          echo "$out"
-          if echo "$out" | grep -qi 'has the following vulnerable packages'; then
-            echo "Vulnerable NuGet packages detected" >&2
-            exit 1
-          fi
-      - name: SBOM (CycloneDX)
+          dotnet list Gesher.slnx package --no-restore --vulnerable --include-transitive \
+            --format json --output-version 1 > "$RUNNER_TEMP/audit.json"
+          jq -e '
+            .version == 1 and (.sources | length > 0) and
+            .parameters == "--vulnerable --include-transitive" and
+            (.problems // [] | length == 0) and
+            (.projects | type == "array" and length > 0 and
+              all((.path | endswith(".csproj")) and (keys == ["path"])))
+          ' "$RUNNER_TEMP/audit.json"
+      - name: Generate and check CycloneDX inventories
         run: |
           set -euo pipefail
-          mkdir -p artifacts
-          dotnet tool install CycloneDX --tool-path "$RUNNER_TEMP/dotnet-tools" --version 5.4.0
-          "$RUNNER_TEMP/dotnet-tools/dotnet-CycloneDX" src/Gesher.Daemon/Gesher.Daemon.csproj \
-            -o artifacts -fn daemon.cyclonedx.json --output-format json
-          "$RUNNER_TEMP/dotnet-tools/dotnet-CycloneDX" src/Gesher.App/Gesher.App.csproj \
-            -o artifacts -fn app.cyclonedx.json --output-format json
-      - name: Secret scan (gitleaks)
-        uses: gitleaks/gitleaks-action@v2
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      - name: Coverage gate (enrollment + registry)
-        run: dotnet test tests/Gesher.Core.Tests/Gesher.Core.Tests.csproj --configuration Release -p:CoverageGate=true
+          dotnet tool install CycloneDX --tool-path "$RUNNER_TEMP/tools" --version 5.4.0
+          for project in Daemon App; do
+            "$RUNNER_TEMP/tools/dotnet-CycloneDX" "src/Gesher.$project/Gesher.$project.csproj" \
+              --disable-package-restore -o artifacts/sbom -fn "$project.cyclonedx.json" --output-format json
+            jq -e '.bomFormat == "CycloneDX" and (.components | length > 0) and
+              all(.. | strings; test("/home/|file://|[[:alnum:]._-]+@[[:alpha:]]+\\.") | not)' \
+              "artifacts/sbom/$project.cyclonedx.json"
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cycloneDX
+          path: artifacts/sbom/*.cyclonedx.json
+          if-no-files-found: error
+          retention-days: 7
 
+  secrets:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Scan checkout and all fetched refs
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          curl -fsSL https://github.com/gitleaks/gitleaks/releases/download/v8.24.3/gitleaks_8.24.3_linux_x64.tar.gz -o scanner.tar.gz
+          echo '9991e0b2903da4c8f6122b5c3186448b927a5da4deef1fe45271c3793f4ee29c  scanner.tar.gz' | sha256sum -c -
+          tar xzf scanner.tar.gz gitleaks
+          cd "$GITHUB_WORKSPACE"
+          test "$(git rev-parse --is-shallow-repository)" = false
+          "$RUNNER_TEMP/gitleaks" git --redact=100 --log-opts=--all .
+          "$RUNNER_TEMP/gitleaks" dir --redact=100 .
