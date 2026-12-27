@@ -42,13 +42,12 @@ public sealed class ShellAncsSolicitAdvertiser : IAncsSolicitAdvertiser
                 };
                 _process = Process.Start(psi);
                 _logger.LogInformation(
-                    "ANCS solicit started for {Seconds}s via {Script} (Share System prompt)",
-                    seconds,
-                    script);
+                    "ANCS solicit started for {Seconds}s (Share System prompt)",
+                    seconds);
             }
             catch (Exception ex)
             {
-                _logger.LogInformation(ex, "ANCS solicit failed to start");
+                _logger.LogInformation("ANCS solicit failed to start ({ErrorType})", ex.GetType().Name);
             }
         }
 

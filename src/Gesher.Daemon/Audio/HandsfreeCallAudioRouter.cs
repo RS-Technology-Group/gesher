@@ -44,7 +44,7 @@ public sealed class HandsfreeCallAudioRouter : ICallAudioRouter
             cancellationToken.ThrowIfCancellationRequested();
             if (await _telephony.EnsureGatewayAsync(bondKey, cancellationToken))
             {
-                _logger.LogInformation("HFP gateway ready for {Bond}", bondKey);
+                _logger.LogInformation("HFP gateway ready");
                 return;
             }
 

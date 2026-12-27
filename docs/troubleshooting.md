@@ -1,6 +1,6 @@
 # Troubleshooting
 
-Run the safe diagnostic first (no personal content):
+Start with the support diagnostic.
 
 ```bash
 /usr/lib/gesher/scripts/gesher-diagnose.sh
@@ -8,7 +8,9 @@ Run the safe diagnostic first (no personal content):
 ./scripts/gesher-diagnose.sh
 ```
 
-Paste the output into a bug report. Do not paste message bodies, contact names, or phone numbers.
+Review the output and remove identifiers before sharing. Do not paste message bodies, contact names, or phone numbers.
+
+Developer call diagnostics require an explicit `--private-debug` flag followed by a Bluetooth address. They may change Bluetooth profiles and save sensitive reports under `XDG_RUNTIME_DIR`. Use synthetic test devices only. Delete reports after inspection and never attach them to issues.
 
 ## Common cases
 
