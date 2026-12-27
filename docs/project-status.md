@@ -13,7 +13,7 @@ Este arquivo resume o andamento do plano. Os critérios de aceite completos cont
 |---|---|---|
 | 1. Higiene e CI | Concluída, exceto o histórico do GS-001 | Nenhuma no momento |
 | 2. Privacidade e segurança | Código pronto, validação pendente | Testar em desktop e telefone reais com dados sintéticos |
-| 3. Distribuição | GS-007 e GS-008 implementados localmente | Rodar o CI e seguir com o hardening |
+| 3. Distribuição | GS-007 e GS-008 implementados em PRs | Seguir com o hardening (GS-009) |
 | 4. Testes e beta | Não iniciada | Smoke em VM Ubuntu limpa |
 | 5. GO/NO-GO | Não iniciada | Depende das fases anteriores |
 
@@ -27,8 +27,8 @@ Este arquivo resume o andamento do plano. Os critérios de aceite completos cont
 | GS-004 | P0 | Correções concluídas | Confirmar o upload do CodeQL quando code scanning estiver disponível |
 | GS-005 | P1 | Código pronto | Conferir o relatório de suporte em uso real |
 | GS-006 | P1 | Risco documentado | Aceitar o risco ou exigir confirmação para SMS e chamadas |
-| GS-007 | P1 | Implementado localmente | Rodar o CI e testar em VM com systemd e Bluetooth reais |
-| GS-008 | P1 | Implementado localmente | Execução no GitHub, assinatura da candidata e troca da release v0.1.0 |
+| GS-007 | P1 | Implementado no PR #4 | Testar em VM com systemd e Bluetooth reais |
+| GS-008 | P1 | Implementado no PR #5 | Execução do workflow de candidata, assinatura da candidata e troca da release v0.1.0 |
 | GS-009 | P1 | Pendente | AppArmor, VM limpa, compatibilidade, beta e revisão externa |
 | GS-010 | P1 | Pendente | Proteção da `main` e templates de issues |
 
@@ -36,6 +36,7 @@ Este arquivo resume o andamento do plano. Os critérios de aceite completos cont
 
 - **GS-001:** a árvore atual foi sanitizada, mas commits anteriores à Fase 1 e o pacote da v0.1.0 ainda contêm identificadores pessoais. A limpeza foi ensaiada em uma cópia local e não foi aplicada. O proprietário não quer criar outro repositório.
 - **Visibilidade:** o GS-001 bloqueia a publicação. A limpeza no repositório atual exige force push e a remoção, pelo suporte do GitHub, dos commits mantidos pelos PRs.
+- **.NET:** o build usa o SDK 11.0.101, fixado em `global.json`. O Gesher continua no .NET 10 porque o Ubuntu 26.04 não oferece o runtime 11 em seus repositórios.
 - **Proteção da `main`:** indisponível para este repositório privado no plano atual do GitHub. Ela controla alterações, não a leitura do histórico.
 
 ## Branches e PRs
@@ -44,9 +45,11 @@ Este arquivo resume o andamento do plano. Os critérios de aceite completos cont
 |---|---|---|
 | `main` | Fase 1 | PR #1 mesclado |
 | `fix/privacy-and-security-hardening` | Fase 2 | PR #2 em rascunho, checks aprovados |
-| `feat/messages-and-desktop-banners` | Mudanças listadas abaixo, sobre a Fase 2 | Somente local, sem PR e sem CI |
-| `chore/release-packaging-hardening` | GS-007, sobre a branch anterior | Somente local, sem PR e sem CI |
-| `chore/release-integrity` | GS-008, sobre a branch anterior | Somente local, sem PR e sem CI |
+| `feat/messages-and-desktop-banners` | Mudanças listadas abaixo, sobre a Fase 2 | PR #3 em rascunho, checks aprovados |
+| `chore/release-packaging-hardening` | GS-007, sobre a branch anterior | PR #4 em rascunho, checks aprovados |
+| `chore/release-integrity` | GS-008, sobre a branch anterior | PR #5 em rascunho, ver checks no PR |
+
+Ordem de merge: #2, #3, #4 e #5.
 
 Mudanças da branch `feat/messages-and-desktop-banners`:
 
@@ -60,10 +63,10 @@ Mudanças da branch `feat/messages-and-desktop-banners`:
 
 | Verificação | Resultado | Escopo |
 |---|---|---|
-| Restore em locked mode e build Release | Aprovados, sem avisos | Branch local |
-| Testes automatizados | 231 aprovados | Branch local |
-| Teste de privacidade dos diagnósticos | Aprovado | Branch local |
-| CI, mutação e CodeQL | Aprovados | PR #2, sem as mudanças da branch local |
+| Restore em locked mode e build Release | Aprovados, sem avisos | Branch `chore/release-integrity` |
+| Testes automatizados | 231 aprovados | Branch `chore/release-integrity` |
+| Teste de privacidade dos diagnósticos | Aprovado | Branch `chore/release-integrity` |
+| CI, mutação e CodeQL | Aprovados | PRs #2, #3 e #4 |
 | Pacote `.deb` | Lintian sem erros ou avisos; instalação, atualização, remoção e purge aprovadas | Contêiner Ubuntu 26.04, com systemd simulado |
 | Reprodutibilidade do `.deb` | Hash idêntico em dois diretórios | Mesmo commit e mesma máquina |
 | Candidata completa (`.deb`, SBOM, checksums) | Arquivos idênticos em dois diretórios; SBOM confere com as bibliotecas do pacote | Mesmo commit e mesma máquina |
@@ -78,7 +81,7 @@ Mudanças da branch `feat/messages-and-desktop-banners`:
 - [x] Tornar o Lintian obrigatório no CI.
 - [x] Usar dependências em locked mode.
 - [x] Recusar conflitos entre os arquivos de App e Daemon.
-- [x] Criar o job de CI que gera e valida o `.deb` (ainda não executado no GitHub).
+- [x] Criar o job de CI que gera e valida o `.deb` (aprovado no PR #4).
 - [x] Testar instalação, atualização e remoção em contêiner.
 - [ ] Testar o pacote em VM com systemd, GNOME e Bluetooth reais.
 - [x] Definir a versão do próximo pacote: mantida em 0.1.0 por decisão do proprietário.
@@ -101,7 +104,7 @@ Mudanças da branch `feat/messages-and-desktop-banners`:
 ## Próximos passos
 
 1. Validar a Fase 2 e decidir sobre o merge do PR #2.
-2. Testar a interface da branch local e abrir um PR separado.
-3. Rodar o CI do GS-007 e do GS-008 e seguir com o hardening.
+2. Testar a interface do PR #3 em desktop e telefone reais.
+3. Seguir com o hardening do GS-009.
 4. Executar o smoke em VM limpa e o beta fechado.
 5. Retomar o GS-001 antes de qualquer mudança de visibilidade.
