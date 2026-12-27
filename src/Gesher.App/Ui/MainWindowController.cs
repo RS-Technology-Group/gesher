@@ -33,7 +33,10 @@ public sealed class MainWindowController : IAsyncDisposable
     private readonly Gtk.Button _threadReplyButton;
     private readonly Gtk.Button _threadDeleteButton;
     private readonly Adw.StatusPage _callPage;
-    private readonly Adw.StatusPage _enrollmentPage;
+    private readonly Gtk.Box _enrollmentPage;
+    private readonly Gtk.Label _enrollmentTitle;
+    private readonly Gtk.Label _enrollmentDescription;
+    private readonly Gtk.ScrolledWindow _enrollmentScroll;
     private readonly Gtk.Label _enrollmentDetail;
     private readonly Gtk.Label _enrollmentName;
     private readonly Gtk.Label _enrollmentCode;
@@ -239,7 +242,7 @@ public sealed class MainWindowController : IAsyncDisposable
         statusClamp.SetChild(statusPage);
 
         Gtk.ScrolledWindow statusScrolled = Gtk.ScrolledWindow.New();
-        statusScrolled.SetPolicy(Gtk.PolicyType.Never, Gtk.PolicyType.Automatic);
+        statusScrolled.SetPolicy(Gtk.PolicyType.Never, Gtk.PolicyType.External);
         statusScrolled.SetChild(statusClamp);
         statusScrolled.SetVexpand(true);
 
@@ -269,7 +272,7 @@ public sealed class MainWindowController : IAsyncDisposable
         _contactsList.SetMarginBottom(12);
 
         Gtk.ScrolledWindow contactsScrolled = Gtk.ScrolledWindow.New();
-        contactsScrolled.SetPolicy(Gtk.PolicyType.Never, Gtk.PolicyType.Automatic);
+        contactsScrolled.SetPolicy(Gtk.PolicyType.Never, Gtk.PolicyType.External);
         contactsScrolled.SetChild(_contactsList);
         contactsScrolled.SetVexpand(true);
 
@@ -324,7 +327,7 @@ public sealed class MainWindowController : IAsyncDisposable
         _notificationsList.SetMarginBottom(12);
 
         Gtk.ScrolledWindow scrolled = Gtk.ScrolledWindow.New();
-        scrolled.SetPolicy(Gtk.PolicyType.Never, Gtk.PolicyType.Automatic);
+        scrolled.SetPolicy(Gtk.PolicyType.Never, Gtk.PolicyType.External);
         scrolled.SetChild(_notificationsList);
         scrolled.SetVexpand(true);
 
@@ -366,7 +369,7 @@ public sealed class MainWindowController : IAsyncDisposable
         _messagesList.OnRowActivated += OnConversationRowActivated;
 
         Gtk.ScrolledWindow messagesScrolled = Gtk.ScrolledWindow.New();
-        messagesScrolled.SetPolicy(Gtk.PolicyType.Never, Gtk.PolicyType.Automatic);
+        messagesScrolled.SetPolicy(Gtk.PolicyType.Never, Gtk.PolicyType.External);
         messagesScrolled.SetChild(_messagesList);
         messagesScrolled.SetVexpand(true);
 
@@ -520,7 +523,7 @@ public sealed class MainWindowController : IAsyncDisposable
         settingsClamp.SetChild(settingsBox);
 
         Gtk.ScrolledWindow settingsScrolled = Gtk.ScrolledWindow.New();
-        settingsScrolled.SetPolicy(Gtk.PolicyType.Never, Gtk.PolicyType.Automatic);
+        settingsScrolled.SetPolicy(Gtk.PolicyType.Never, Gtk.PolicyType.External);
         settingsScrolled.SetChild(settingsClamp);
         settingsScrolled.SetVexpand(true);
 
@@ -655,22 +658,49 @@ public sealed class MainWindowController : IAsyncDisposable
 
         _enrollmentActions = Gtk.Box.New(Gtk.Orientation.Horizontal, 12);
         _enrollmentActions.SetHalign(Gtk.Align.Center);
-        _enrollmentActions.SetMarginTop(16);
+        _enrollmentActions.SetMarginTop(12);
+        _enrollmentActions.SetMarginBottom(24);
+
+        Gtk.Image phone = Gtk.Image.NewFromIconName("phone-apple-iphone-symbolic");
+        phone.SetPixelSize(64);
+        phone.AddCssClass("dim-label");
+        _enrollmentTitle = Gtk.Label.New(string.Empty);
+        _enrollmentTitle.AddCssClass("title-1");
+        _enrollmentTitle.SetJustify(Gtk.Justification.Center);
+        _enrollmentTitle.SetWrap(true);
+        _enrollmentDescription = Gtk.Label.New(string.Empty);
+        _enrollmentDescription.AddCssClass("dim-label");
+        _enrollmentDescription.SetJustify(Gtk.Justification.Center);
+        _enrollmentDescription.SetWrap(true);
+        _enrollmentDescription.SetWrapMode(Pango.WrapMode.WordChar);
+        _enrollmentDetail.SetWrapMode(Pango.WrapMode.WordChar);
+        _enrollmentDetail.SetMarginTop(8);
 
         Gtk.Box enrollmentBody = Gtk.Box.New(Gtk.Orientation.Vertical, 12);
-        enrollmentBody.SetHalign(Gtk.Align.Center);
+        enrollmentBody.SetValign(Gtk.Align.Center);
+        enrollmentBody.SetMarginTop(20);
+        enrollmentBody.SetMarginBottom(12);
         enrollmentBody.SetMarginStart(24);
         enrollmentBody.SetMarginEnd(24);
+        enrollmentBody.Append(phone);
+        enrollmentBody.Append(_enrollmentTitle);
+        enrollmentBody.Append(_enrollmentDescription);
         enrollmentBody.Append(_enrollmentDetail);
         enrollmentBody.Append(_enrollmentName);
         enrollmentBody.Append(_enrollmentCode);
         enrollmentBody.Append(_enrollmentTimer);
-        enrollmentBody.Append(_enrollmentActions);
 
-        _enrollmentPage = Adw.StatusPage.New();
-        _enrollmentPage.IconName = "phone-apple-iphone-symbolic";
-        _enrollmentPage.Title = "Gesher";
-        _enrollmentPage.SetChild(enrollmentBody);
+        Adw.Clamp enrollmentClamp = Adw.Clamp.New();
+        enrollmentClamp.SetMaximumSize(540);
+        enrollmentClamp.SetChild(enrollmentBody);
+        _enrollmentScroll = Gtk.ScrolledWindow.New();
+        _enrollmentScroll.SetPolicy(Gtk.PolicyType.Never, Gtk.PolicyType.External);
+        _enrollmentScroll.SetVexpand(true);
+        _enrollmentScroll.SetChild(enrollmentClamp);
+
+        _enrollmentPage = Gtk.Box.New(Gtk.Orientation.Vertical, 0);
+        _enrollmentPage.Append(_enrollmentScroll);
+        _enrollmentPage.Append(_enrollmentActions);
 
         _rootStack = Gtk.Stack.New();
         _rootStack.SetTransitionType(Gtk.StackTransitionType.Crossfade);
@@ -920,7 +950,13 @@ public sealed class MainWindowController : IAsyncDisposable
         }
 
         ClearEnrollmentActions();
-        _enrollmentPage.Title = EnrollmentPresenter.Title(mode);
+        string title = EnrollmentPresenter.Title(mode);
+        if (_enrollmentTitle.GetText() != title)
+        {
+            _enrollmentScroll.GetVadjustment().SetValue(0);
+            _enrollmentTitle.SetText(title);
+        }
+
         _enrollmentName.Visible = false;
         _enrollmentCode.Visible = false;
         _enrollmentTimer.Visible = false;
@@ -928,18 +964,18 @@ public sealed class MainWindowController : IAsyncDisposable
         switch (mode)
         {
             case EnrollmentPresenter.Mode.Waiting:
-                _enrollmentPage.Description = "Connect your iPhone to Gesher over Bluetooth.";
+                _enrollmentDescription.SetText("Connect your iPhone to Gesher over Bluetooth.");
                 _enrollmentDetail.SetLabel("Only one iPhone can be registered to this computer.");
                 AddEnrollmentButton("Connect phone", suggested: true, OnConnectClickedAsync);
                 break;
             case EnrollmentPresenter.Mode.Consent:
-                _enrollmentPage.Description = "Review what Gesher reads from your iPhone.";
+                _enrollmentDescription.SetText(UiText.T("enroll.review"));
                 _enrollmentDetail.SetLabel(EnrollmentPresenter.ConsentBody());
-                AddEnrollmentButton("Cancel", suggested: false, OnCancelEnrollmentClickedAsync, destructive: false);
-                AddEnrollmentButton("Continue", suggested: true, OnAcceptConsentClickedAsync);
+                AddEnrollmentButton(UiText.T("action.cancel"), suggested: false, OnCancelEnrollmentClickedAsync, destructive: false);
+                AddEnrollmentButton(UiText.T("action.continue"), suggested: true, OnAcceptConsentClickedAsync);
                 break;
             case EnrollmentPresenter.Mode.PairingWindow:
-                _enrollmentPage.Description = "Use the name and code below on your iPhone.";
+                _enrollmentDescription.SetText("Use the name and code below on your iPhone.");
                 _enrollmentDetail.SetLabel(EnrollmentPresenter.PairingInstructions(_state));
                 _enrollmentName.SetLabel(_state.TemporaryAdapterName ?? "Gesher");
                 _enrollmentName.Visible = true;
@@ -951,7 +987,7 @@ public sealed class MainWindowController : IAsyncDisposable
                 EnsureEnrollmentTimer();
                 break;
             case EnrollmentPresenter.Mode.ConfirmDevice:
-                _enrollmentPage.Description = _state.PendingDisplayName ?? "iPhone";
+                _enrollmentDescription.SetText(_state.PendingDisplayName ?? "iPhone");
                 _enrollmentDetail.SetLabel(EnrollmentPresenter.ConfirmBody(_state));
                 AddEnrollmentButton("Reject", suggested: false, OnRejectDeviceClickedAsync, destructive: true);
                 AddEnrollmentButton("Confirm", suggested: true, OnConfirmDeviceClickedAsync);

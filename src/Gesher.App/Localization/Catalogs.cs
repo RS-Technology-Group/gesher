@@ -111,6 +111,8 @@ internal static class Catalogs
             ["call.show"] = "Show call",
             ["enroll.waiting"] = "Waiting for iPhone",
             ["enroll.consent"] = "Before you connect",
+            ["enroll.review"] = "Review what Gesher reads from your iPhone.",
+            ["action.continue"] = "Continue",
             ["enroll.pairing"] = "Pair your iPhone",
             ["enroll.confirm"] = "Confirm this iPhone",
             ["enroll.consent_body"] =
@@ -293,6 +295,8 @@ internal static class Catalogs
             ["call.show"] = "Ver chamada",
             ["enroll.waiting"] = "Aguardando iPhone",
             ["enroll.consent"] = "Antes de conectar",
+            ["enroll.review"] = "Veja quais dados do iPhone o Gesher pode acessar.",
+            ["action.continue"] = "Continuar",
             ["enroll.pairing"] = "Pareie o iPhone",
             ["enroll.confirm"] = "Confirme este iPhone",
             ["enroll.consent_body"] =
