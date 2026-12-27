@@ -26,6 +26,12 @@
 - Remove a notification from the list in Gesher after it is read or dismissed on the iPhone.
 - Fix the missing or leftover tray icon on Ubuntu.
 - Keep looking for the daemon instead of asking to reopen the app.
+- Redraw the app icon as vector shapes, with a simpler version for small sizes.
+- Translate all remaining app texts and the service's notifications to Portuguese.
+- Give screen readers correct names for lists and icon buttons, and remove stray tooltips.
+- Leave the call screen when the service stops, and recover when it starts again.
+- Enable the call buttons again when answering or declining fails, and enable Hang up after answering.
+- Add window buttons to the pairing and call screens.
 
 ## 0.1.0
 

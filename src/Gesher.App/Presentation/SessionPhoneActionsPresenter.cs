@@ -1,3 +1,4 @@
+using Gesher.App.Localization;
 using Gesher.Contracts.V1;
 
 namespace Gesher.App.Presentation;
@@ -34,18 +35,16 @@ public static class SessionPhoneActionsPresenter
     }
 
     public static string ForgetHeading(SessionStateDto state) =>
-        $"Forget {PhoneLabel(state)}?";
+        UiText.Tf("phone.forget_heading", PhoneLabel(state));
 
     public static string ForgetBody(SessionStateDto state)
     {
         ArgumentNullException.ThrowIfNull(state);
-        return "This removes the Gesher registration and the Bluetooth bond for this phone.\n" +
-               "You will need to pair again to use Gesher.\n\n" +
-               "Disconnect only ends the session and keeps the phone registered.";
+        return UiText.T("phone.forget_body");
     }
 
     public static string DisconnectTooltip(SessionStateDto state) =>
         state.PhoneConnected
-            ? "End the session and clear memory. Keeps this phone registered."
-            : "Reconnect this registered phone.";
+            ? UiText.T("phone.disconnect_tip")
+            : UiText.T("phone.reconnect_tip");
 }

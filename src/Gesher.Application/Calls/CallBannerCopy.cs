@@ -1,3 +1,4 @@
+using Gesher.Application.Localization;
 using Gesher.Core.Calls;
 
 namespace Gesher.Application.Calls;
@@ -20,22 +21,22 @@ public static class CallBannerCopy
             return call.RemoteLabel.Trim();
         }
 
-        return "Unknown caller";
+        return BannerText.UnknownCaller;
     }
 
     public static string Body(CallPhase phase) => phase switch
     {
-        CallPhase.Ringing => "Incoming call",
-        CallPhase.Active => "On call",
-        CallPhase.Missed => "Missed call",
-        CallPhase.Ended => "Call ended",
+        CallPhase.Ringing => BannerText.IncomingCall,
+        CallPhase.Active => BannerText.OnCall,
+        CallPhase.Missed => BannerText.MissedCall,
+        CallPhase.Ended => BannerText.CallEnded,
         _ => string.Empty
     };
 
-    public static string AnswerLabel => "Answer";
+    public static string AnswerLabel => BannerText.Answer;
 
     public static string DeclineLabel(CallPhase phase) =>
-        phase == CallPhase.Active ? "Hang up" : "Decline";
+        phase == CallPhase.Active ? BannerText.HangUp : BannerText.Decline;
 
     public static string[] Actions(CallPhase phase) => phase switch
     {

@@ -1,3 +1,4 @@
+using Gesher.Application.Localization;
 using Gesher.Application.Notifications;
 using Gesher.Core.Devices;
 using Gesher.Core.Messages;
@@ -53,14 +54,14 @@ public sealed class AncsMessageBridge
         }
 
         string sender = string.IsNullOrWhiteSpace(notification.Title)
-            ? "Unknown"
+            ? BannerText.UnknownSender
             : notification.Title.Trim();
         string body = string.IsNullOrWhiteSpace(notification.Message)
             ? string.Empty
             : notification.Message.Trim();
         if (body.Length == 0)
         {
-            body = string.Equals(sender, "Unknown", StringComparison.Ordinal) ? "New message" : sender;
+            body = string.IsNullOrWhiteSpace(notification.Title) ? BannerText.NewMessage : sender;
         }
 
         IncomingMessage message = new(

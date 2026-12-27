@@ -6,8 +6,11 @@
 | --- | --- |
 | Background | `#0F2A32` |
 | Stroke | `#E0C56A` |
-| Production PNG | `branding/gesher-mark.png` |
+| Original render | `branding/gesher-mark.png` |
 | Concept reference | `branding/gesher-mark-7c-reference.jpg` |
 | Master SVG | `packaging/icons/hicolor/scalable/apps/gesher.svg` |
+| Small sizes (16, 24, 32 px) | `branding/gesher-small.svg` |
 | Symbolic | `packaging/icons/hicolor/symbolic/apps/gesher-symbolic.svg` |
 | PNG sizes | `scripts/render-icons.py` → `packaging/icons/hicolor/{size}/apps/gesher.png` |
+
+Usage rules: [docs/design-system.md](../docs/design-system.md).

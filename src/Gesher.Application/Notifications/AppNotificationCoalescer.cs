@@ -1,3 +1,5 @@
+using Gesher.Application.Localization;
+
 namespace Gesher.Application.Notifications;
 
 public sealed class AppNotificationCoalescer
@@ -20,7 +22,7 @@ public sealed class AppNotificationCoalescer
             _slots[appId] = new Slot(replacesId, count, cleanTitle, cleanBody);
             (string summary, string body) = showPreview
                 ? FormatLatest(count, appName, cleanTitle, cleanBody)
-                : (appName, count == 1 ? "New notification" : $"{count} new notifications");
+                : (appName, BannerText.NewNotifications(count));
             return new PublishPlan(appId, replacesId, count, summary, body);
         }
     }
@@ -88,7 +90,7 @@ public sealed class AppNotificationCoalescer
     {
         string summary = string.IsNullOrWhiteSpace(title) ? appName : title;
         string body = string.Equals(title, message, StringComparison.Ordinal) ? string.Empty : message;
-        return (count <= 1 ? summary : $"{summary} ({count} new)", body);
+        return (count <= 1 ? summary : BannerText.WithNewCount(summary, count), body);
     }
 
     private sealed record Slot(uint NotificationId, int Count, string LastTitle, string LastBody);

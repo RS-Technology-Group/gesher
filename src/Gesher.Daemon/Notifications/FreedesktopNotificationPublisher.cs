@@ -1,3 +1,4 @@
+using Gesher.Application.Localization;
 using Gesher.Application.Calls;
 using Gesher.Application.Notifications;
 using Gesher.Application.Ports;
@@ -661,7 +662,7 @@ public sealed class FreedesktopNotificationPublisher : IAsyncDisposable
 
         if (target is not null)
         {
-            actions = [DefaultAction, "Open", .. actions];
+            actions = [DefaultAction, BannerText.Open, .. actions];
         }
 
         long generation;
