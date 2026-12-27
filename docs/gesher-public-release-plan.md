@@ -190,16 +190,20 @@ O ícone atual encaminha inclusive `ContextMenu` para `OpenRequested`. Implement
 | Menu | Quit Gesher | Sair do Gesher |
 | Settings | Show tray icon | Mostrar ícone na bandeja |
 | Settings | Minimize to tray on close | Minimizar para a bandeja ao fechar |
+| Settings | Start Gesher when I log in | Iniciar o Gesher ao entrar no computador |
 | Settings | Start in background | Iniciar em segundo plano |
 | Settings | Automatically reconnect to phone | Reconectar automaticamente ao telefone |
 
 - Mostrar o estado sem identificar o telefone. Alternar a ação de conexão conforme o estado. Abrir a janela existente ou ir diretamente às configurações.
-- Persistir as quatro preferências por usuário. Só ocultar a janela ao fechar se a opção estiver ativa e a bandeja disponível. O lançador deve sempre permitir reabrir a janela.
+- Persistir as cinco preferências por usuário. Só ocultar a janela ao fechar se a opção estiver ativa e a bandeja disponível. O lançador deve sempre permitir reabrir a janela.
+- Permitir ligar e desligar o início automático em Settings, sem terminal nem sudo. A opção habilita ou desabilita `gesher.service` e `gesher-app.service` somente para o usuário atual. Deve vir desligada, pois o pacote não habilita serviços na instalação.
+- Ler o estado real dos serviços no systemd ao abrir Settings, para refletir mudanças feitas pelo terminal. Se a alteração falhar, mostrar o erro e manter o estado anterior. Desligar a opção não encerra a sessão em uso.
+- Tratar `Start in background` como opção separada: ela define apenas se a janela aparece quando o Gesher inicia junto com a sessão.
 - Manter um único ícone por instância e atualizar seu estado sem recriá-lo a cada tentativa. Investigar o relato de ícones piscando durante a reconexão.
 - Respeitar a preferência de reconexão no daemon, com intervalos progressivos. Cancelar tentativas pendentes ao desativar a opção, desconectar manualmente, esquecer o telefone ou sair. Uma desconexão manual deve durar até uma nova conexão explícita.
 - Fazer `Quit Gesher` funcionar da mesma forma no menu e nas configurações. Interromper as tentativas no daemon, remover o ícone e encerrar a interface.
 
-Validar em Ubuntu GNOME com AppIndicator e sem bandeja disponível. Cobrir com testes a persistência das opções e o cancelamento da reconexão. Confirmar que quedas repetidas não duplicam o ícone, que o menu funciona nos dois idiomas e que sair impede novas tentativas em segundo plano.
+Validar em Ubuntu GNOME com AppIndicator e sem bandeja disponível. Cobrir com testes a persistência das opções, o início automático e o cancelamento da reconexão. Conferir que a opção de início automático vale após sair e entrar na sessão, ligada e desligada, e após atualizar o pacote. Confirmar que quedas repetidas não duplicam o ícone, que o menu funciona nos dois idiomas e que sair impede novas tentativas em segundo plano.
 
 ## 4. Ordem de execução e estratégia de branches
 

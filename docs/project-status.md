@@ -31,7 +31,7 @@ Este arquivo resume o andamento do plano. Os critérios de aceite completos cont
 | GS-008 | P1 | Implementado no PR #5 | Execução do workflow de candidata, assinatura da candidata e troca da release v0.1.0 |
 | GS-009 | P1 | Parcial | Testar com telefone e GNOME, ativar o AppArmor, segundo telefone, beta e revisão externa |
 | GS-010 | P1 | Pendente | Proteção da `main` e templates de issues |
-| GS-011 | P1 | Planejado | Implementar [menu da bandeja e preferências de reconexão](gesher-public-release-plan.md#gs-011-menu-da-bandeja-e-reconexão-automática) e validar no GNOME |
+| GS-011 | P1 | Planejado | Implementar [menu da bandeja, início automático e preferências de reconexão](gesher-public-release-plan.md#gs-011-menu-da-bandeja-e-reconexão-automática) e validar no GNOME |
 
 ## Decisões e restrições
 
