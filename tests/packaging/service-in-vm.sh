@@ -25,12 +25,13 @@ sudo apparmor_parser --replace --skip-cache <<'OLD'
 #include <tunables/global>
 profile gesher.daemon /usr/lib/gesher/Gesher.Daemon flags=(attach_disconnected,complain) {
   #include <abstractions/base>
+  #include <abstractions/nameservice>
 }
 OLD
 since="$(date +%s)"
 systemctl --user restart gesher.service
 sleep 4
-journalctl --user -u gesher.service --since "@${since}" --no-pager -o cat | grep -q 'AppArmor policy prevents'
+journalctl --user -u gesher.service --since "@${since}" --no-pager -o cat | grep 'AppArmor policy prevents' > /dev/null
 sudo dpkg-reconfigure gesher
 systemctl --user reset-failed gesher.service
 systemctl --user restart gesher.service

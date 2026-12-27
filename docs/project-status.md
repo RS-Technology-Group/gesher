@@ -31,6 +31,7 @@ Este arquivo resume o andamento do plano. Os critérios de aceite completos cont
 | GS-008 | P1 | Implementado no PR #5 | Execução do workflow de candidata, assinatura da candidata e troca da release v0.1.0 |
 | GS-009 | P1 | Parcial | Testar com telefone e GNOME, ativar o AppArmor, segundo telefone, beta e revisão externa |
 | GS-010 | P1 | Pendente | Proteção da `main` e templates de issues |
+| GS-011 | P1 | Planejado | Implementar [menu da bandeja e preferências de reconexão](gesher-public-release-plan.md#gs-011-menu-da-bandeja-e-reconexão-automática) e validar no GNOME |
 
 ## Decisões e restrições
 
@@ -65,10 +66,12 @@ Mudanças da branch `feat/messages-and-desktop-banners`:
 | Verificação | Resultado | Escopo |
 |---|---|---|
 | Restore em locked mode e build Release | Aprovados, sem avisos | Branch `chore/release-integrity` |
-| Testes automatizados | 232 aprovados | Branch `chore/release-integrity` |
+| Testes automatizados | 237 aprovados | Branch `chore/release-integrity` |
 | Teste de privacidade dos diagnósticos | Aprovado | Branch `chore/release-integrity` |
 | CI, mutação e CodeQL | Aprovados | PRs #2 a #5 |
 | Serviço e AppArmor em enforce | Aprovados: primeira execução, janela de pareamento e bloqueio de arquivos pessoais | VM Ubuntu 26.04 Server com adaptador virtual, sem telefone e sem GNOME |
+| Atualização com perfil AppArmor antigo carregado | Aprovada: o pacote recarrega o perfil e o daemon inicia | VM Ubuntu 26.04 Server; a falha original ocorreu no desktop real em 27/12/2026 |
+| Arquivo de estado vazio | Aprovado: o daemon inicia com os valores padrão | Testes automatizados e VM |
 | Pacote `.deb` | Lintian sem erros ou avisos; instalação, atualização, remoção e purge aprovadas | Contêiner Ubuntu 26.04, com systemd simulado |
 | Reprodutibilidade do `.deb` | Hash idêntico em dois diretórios | Mesmo commit e mesma máquina |
 | Candidata completa (`.deb`, SBOM, checksums) | Arquivos idênticos em dois diretórios; SBOM confere com as bibliotecas do pacote | Mesmo commit e mesma máquina |
