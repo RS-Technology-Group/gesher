@@ -378,6 +378,70 @@ public sealed class SessionController
             .ToArray();
     }
 
+    public IReadOnlyList<NotificationAppSettings> ListNotificationAppSettings()
+    {
+        AppCatalog apps = _notifications.Apps;
+        return apps.KnownApps
+            .Select(id => new NotificationAppSettings(
+                id, apps.ResolveDisplayName(id), apps.IsBlocked(id), apps.GetPreferences(id)))
+            .OrderBy(a => a.DisplayName, StringComparer.OrdinalIgnoreCase)
+            .ThenBy(a => a.AppIdentifier, StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+    }
+
+    /// <summary>An app was renamed, muted or changed how its banners look.</summary>
+    public event Action<string>? NotificationAppChanged;
+
+    public async Task<bool> SetNotificationAppPreferencesAsync(
+        string appIdentifier,
+        AppPreferences preferences,
+        CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(appIdentifier) || appIdentifier.Length > 128 ||
+            (preferences.Icon is { } icon && !AppIcons.IsValidChoice(icon)))
+        {
+            return false;
+        }
+
+        await _catalogGate.WaitAsync(cancellationToken);
+        AppPreferences previous = _notifications.Apps.GetPreferences(appIdentifier);
+        try
+        {
+            _notifications.Apps.SetPreferences(appIdentifier, preferences);
+            await _appCatalogStore.SaveAsync(_notifications.Apps, cancellationToken);
+        }
+        catch (Exception)
+        {
+            _notifications.Apps.SetPreferences(appIdentifier, previous);
+            throw;
+        }
+        finally
+        {
+            _catalogGate.Release();
+        }
+
+        NotificationAppChanged?.Invoke(appIdentifier);
+        return true;
+    }
+
+    /// <summary>Clears these notifications here and on the iPhone. Clearing a ringing call would reject it.</summary>
+    public async Task ClearNotificationsAsync(IReadOnlyCollection<uint> uids, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(uids);
+        foreach (AncsNotification item in _notifications.Inbox.Snapshot)
+        {
+            if (!uids.Contains(item.Uid) ||
+                item.CategoryId == AncsCategories.IncomingCall ||
+                item.Uid == _calls.Current.AncsUid)
+            {
+                continue;
+            }
+
+            _ = await _ancs.PerformNotificationActionAsync(item.Uid, positive: false, cancellationToken);
+            _notifications.Remove(item.Uid);
+        }
+    }
+
     public event Action? DesktopBannersChanged;
 
     public async Task SetDesktopBannersAsync(DesktopBanners banners, CancellationToken cancellationToken)
@@ -411,12 +475,14 @@ public sealed class SessionController
         {
             _notifications.Apps.SetBlocked(appIdentifier, blocked);
             await _appCatalogStore.SaveAsync(_notifications.Apps, cancellationToken);
-            return true;
         }
         finally
         {
             _catalogGate.Release();
         }
+
+        NotificationAppChanged?.Invoke(appIdentifier);
+        return true;
     }
 
     public async Task<bool> AnswerCallAsync(CancellationToken cancellationToken)

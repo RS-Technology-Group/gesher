@@ -137,6 +137,25 @@ public sealed class SessionControllerTests
     }
 
     [Fact]
+    public async Task ClearNotifications_ClearsOnPhone_ButNeverRejectsARingingCall()
+    {
+        RecordingAncsClient ancs = new();
+        Fixture fixture = await Fixture.CreateRegisteredAsync("02:00:00:00:00:01", ancs);
+        AncsNotificationService notifications = fixture.Controller.Notifications;
+        void Add(uint uid, byte category, string message) => Assert.True(notifications.TryAdd(
+            new(uid, category, "test.app", "Ada", message, DateTimeOffset.UtcNow)));
+        Add(1, AncsCategories.Other, "one");
+        Add(2, AncsCategories.IncomingCall, "Incoming Call");
+        Add(3, AncsCategories.Other, "not selected");
+        Add(4, AncsCategories.Email, "four");
+
+        await fixture.Controller.ClearNotificationsAsync([1, 2, 4, 99], CancellationToken.None);
+
+        Assert.Equal([(1u, false), (4u, false)], ancs.Actions);
+        Assert.Equal([2u, 3u], notifications.Inbox.Snapshot.Select(item => item.Uid));
+    }
+
+    [Fact]
     public async Task EnsureSessionHealth_ClearsConnected_WhenInventorySaysDisconnected()
     {
         string bondKey = "02:00:00:00:00:01";

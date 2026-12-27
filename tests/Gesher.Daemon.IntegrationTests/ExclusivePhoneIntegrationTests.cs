@@ -253,7 +253,7 @@ public sealed class ExclusivePhoneIntegrationTests
         Assert.False(notifications.Bodies.Reader.TryRead(out _));
         session.Notifications.Apps.Banners = new(true, true);
         Assert.True(session.Notifications.TryAdd(new(11, 0, "test.app", "Title", "Synthetic", DateTimeOffset.UtcNow)));
-        Assert.Contains("Synthetic", (await notifications.Bodies.Reader.ReadAsync(timeout.Token)).Body);
+        Assert.Contains("Synthetic", (await notifications.Bodies.Reader.ReadAsync(timeout.Token)).ToString());
         FakeDesktop.Lock(desktop);
         Assert.Equal(123u, await notifications.Closed.Task.WaitAsync(timeout.Token));
         Assert.True(session.Notifications.TryAdd(new(12, 0, "test.app", "Title", "Private", DateTimeOffset.UtcNow)));
@@ -405,7 +405,7 @@ public sealed class ExclusivePhoneIntegrationTests
 
         // The next banner starts a new count.
         Assert.True(session.Notifications.TryAdd(new(3, 0, "test.app", "Synthetic", "Item 3", DateTimeOffset.UtcNow)));
-        Assert.DoesNotContain("new", (await banners.Bodies.Reader.ReadAsync(timeout.Token)).Body);
+        Assert.DoesNotContain("new", (await banners.Bodies.Reader.ReadAsync(timeout.Token)).Summary);
         await Task.Delay(100, timeout.Token);
 
         // Losing the connection keeps the banner, even if its identifier is used again.
@@ -426,6 +426,92 @@ public sealed class ExclusivePhoneIntegrationTests
         Assert.True(session.Notifications.TryAdd(new(5, 0, "fast.app", "Synthetic", "Fast", DateTimeOffset.UtcNow)));
         session.Notifications.Remove(5);
         Assert.Equal(123u, await banners.ClosedIds.Reader.ReadAsync(timeout.Token));
+    }
+
+    [Fact]
+    public async Task AppPreferences_ChangeBannersAndSurviveRestart()
+    {
+        string folder = Directory.CreateTempSubdirectory("gesher-apps-").FullName;
+        try
+        {
+            string path = Path.Combine(folder, "apps.json");
+            await using IntegrationFixture fixture = await IntegrationFixture.CreateAsync(catalogPath: path);
+            SessionController session = fixture.Controller;
+            session.Notifications.Apps.Banners = new(true, true);
+            using DBusConnection desktop = new(fixture.Daemon.Address);
+            await desktop.ConnectAsync();
+            FakeDesktop banners = new();
+            desktop.AddMethodHandler(banners);
+            await desktop.RequestNameAsync("org.freedesktop.Notifications", RequestNameOptions.Default);
+
+            string image = new string('a', 32) + ".png";
+            await File.WriteAllBytesAsync(Path.Combine(folder, image), [1]);
+            Directory.CreateDirectory(Path.Combine(folder, "icons/hicolor/scalable/apps"));
+            await File.WriteAllBytesAsync(Path.Combine(folder, "icons/hicolor/scalable/apps/whatsapp.svg"), [1]);
+            Gesher.Daemon.Notifications.AppIconResolver icons = new(folder, [folder]);
+            await using Gesher.Daemon.Notifications.FreedesktopNotificationPublisher publisher = new(
+                session.Notifications, session.Calls, session, new FixedScreenLockProbe(false),
+                fixture.Daemon.Address, icons);
+            await publisher.StartAsync(CancellationToken.None);
+            using CancellationTokenSource timeout = new(TimeSpan.FromSeconds(8));
+            uint uid = 0;
+
+            async Task<((string App, string Icon) Header, (string Summary, string Body) Text)> ShowAsync(string app, byte category = 0)
+            {
+                Assert.True(session.Notifications.TryAdd(
+                    new(++uid, category, app, "Ada", $"Secret {uid}", DateTimeOffset.UtcNow)));
+                var result = (await banners.Headers.Reader.ReadAsync(timeout.Token),
+                    await banners.Bodies.Reader.ReadAsync(timeout.Token));
+                await Task.Delay(100, timeout.Token);
+                return result;
+            }
+
+            Task<bool> SetAsync(string app, AppPreferences preferences) =>
+                session.SetNotificationAppPreferencesAsync(app, preferences, timeout.Token);
+
+            // The icon of the Linux app, one for the category, then Gesher's own.
+            Assert.Equal((("WhatsApp · Gesher", "whatsapp"), ("Ada", "Secret 1")), await ShowAsync("net.whatsapp.WhatsApp"));
+            Assert.Equal("mail-unread-symbolic", (await ShowAsync("a.mail", AncsCategories.Email)).Header.Icon);
+            Assert.Equal(("unknown · Gesher", "gesher"), (await ShowAsync("some.unknown")).Header);
+
+            // Two apps with the same name stay separate.
+            Assert.True(await SetAsync("net.whatsapp.WhatsApp", new(Name: "Same", Icon: image)));
+            Assert.Equal(123u, await banners.ClosedIds.Reader.ReadAsync(timeout.Token));
+            Assert.True(await SetAsync("some.unknown", new(Name: "Same")));
+            var first = await ShowAsync("net.whatsapp.WhatsApp");
+            Assert.Equal((("Same · Gesher", Path.Combine(folder, image)), "Ada"), (first.Header, first.Text.Summary));
+            var second = await ShowAsync("some.unknown");
+            Assert.Equal((("Same · Gesher", "gesher"), "Ada"), (second.Header, second.Text.Summary));
+
+            // Without preview the text stays out of the desktop.
+            Assert.True(await SetAsync("some.unknown", new(ShowPreview: false)));
+            Assert.Equal(("unknown", "New notification"), (await ShowAsync("some.unknown")).Text);
+
+            // Without banners it is still listed.
+            Assert.True(await SetAsync("some.unknown", new(ShowBanners: false)));
+            int listed = session.Notifications.Inbox.Count;
+            Assert.True(session.Notifications.TryAdd(new(++uid, 0, "some.unknown", "Ada", "Quiet", DateTimeOffset.UtcNow)));
+            Assert.Equal(listed + 1, session.Notifications.Inbox.Count);
+            await session.SetNotificationAppBlockedAsync("a.mail", true, timeout.Token);
+            Assert.False(session.Notifications.TryAdd(new(++uid, 6, "a.mail", "Ada", "Muted", DateTimeOffset.UtcNow)));
+            await Task.Delay(200, timeout.Token);
+            Assert.False(banners.Bodies.Reader.TryRead(out _));
+
+            Assert.False(await SetAsync("some.unknown", new(Icon: "/etc/passwd")));
+            Assert.Equal("chat-message-new-symbolic", new Gesher.Daemon.Notifications.AppIconResolver(folder + "/none", []).Resolve(
+                session.Notifications.Apps, "net.whatsapp.WhatsApp"));
+
+            AppCatalog restored = new();
+            await new FileAppCatalogStore(path).LoadIntoAsync(restored, timeout.Token);
+            Assert.Equal(new AppPreferences(Name: "Same", Icon: image), restored.GetPreferences("net.whatsapp.WhatsApp"));
+            Assert.False(restored.GetPreferences("some.unknown").ShowBanners);
+            Assert.True(restored.IsBlocked("a.mail"));
+            Assert.DoesNotContain("Secret", await File.ReadAllTextAsync(path));
+        }
+        finally
+        {
+            Directory.Delete(folder, true);
+        }
     }
 
     private sealed class IntegrationFixture : IAsyncDisposable

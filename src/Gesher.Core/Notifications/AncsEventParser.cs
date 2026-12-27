@@ -119,6 +119,38 @@ public static class AncsEventParser
         return true;
     }
 
+    /// <summary>True when a data chunk starts the answer about this app.</summary>
+    public static bool StartsAppResponse(ReadOnlySpan<byte> chunk, string appIdentifier)
+    {
+        ReadOnlySpan<byte> expected = AncsCommands.BuildGetAppAttributes(appIdentifier).AsSpan()[..^1];
+        return chunk.Length > 4 && chunk[..Math.Min(chunk.Length, expected.Length)]
+            .SequenceEqual(expected[..Math.Min(chunk.Length, expected.Length)]);
+    }
+
+    /// <summary>False while more data is needed. An app without a name gives an empty one.</summary>
+    public static bool TryParseAppName(ReadOnlySpan<byte> payload, string appIdentifier, out string name)
+    {
+        name = string.Empty;
+        int offset = System.Text.Encoding.UTF8.GetByteCount(appIdentifier) + 2;
+        if (!StartsAppResponse(payload, appIdentifier) || payload.Length < offset + 3)
+        {
+            return false;
+        }
+
+        ushort length = BitConverter.ToUInt16(payload.Slice(offset + 1, 2));
+        if (payload.Length < offset + 3 + length)
+        {
+            return false;
+        }
+
+        if (payload[offset] == AncsCommands.AppAttributeDisplayName)
+        {
+            name = Truncate(System.Text.Encoding.UTF8.GetString(payload.Slice(offset + 3, length)), 64);
+        }
+
+        return true;
+    }
+
     public static bool IsAttributeSetComplete(byte seenAttributes) =>
         (seenAttributes & SeenRequested) == SeenRequested;
 

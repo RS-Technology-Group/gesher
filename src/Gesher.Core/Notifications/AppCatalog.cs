@@ -6,8 +6,14 @@ public sealed class AppCatalog
 {
     public DesktopBanners Banners { get; set; } = new();
 
+    private readonly object _gate = new();
     private readonly Dictionary<string, string> _names;
     private readonly HashSet<string> _blocked;
+    private readonly Dictionary<string, AppPreferences> _preferences = new(StringComparer.OrdinalIgnoreCase);
+
+    // Learned from the iPhone and kept only in memory, because they show which apps the user has.
+    private readonly Dictionary<string, string> _phoneNames = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, byte> _seen = new(StringComparer.OrdinalIgnoreCase);
 
     public AppCatalog()
         : this(DefaultNames(), [])
@@ -37,14 +43,153 @@ public sealed class AppCatalog
         }
     }
 
-    public bool IsBlocked(string appIdentifier) =>
-        !string.IsNullOrWhiteSpace(appIdentifier) && _blocked.Contains(appIdentifier);
+    public bool IsBlocked(string appIdentifier)
+    {
+        lock (_gate)
+        {
+            return !string.IsNullOrWhiteSpace(appIdentifier) && _blocked.Contains(appIdentifier.Trim());
+        }
+    }
 
-    public IReadOnlyList<string> BlockedSnapshot =>
-        _blocked.OrderBy(id => id, StringComparer.OrdinalIgnoreCase).ToArray();
+    public IReadOnlyList<string> BlockedSnapshot
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _blocked.OrderBy(id => id, StringComparer.OrdinalIgnoreCase).ToArray();
+            }
+        }
+    }
 
-    public IReadOnlyDictionary<string, string> NamesSnapshot =>
-        new Dictionary<string, string>(_names, StringComparer.OrdinalIgnoreCase);
+    public IReadOnlyDictionary<string, string> NamesSnapshot
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return new Dictionary<string, string>(_names, StringComparer.OrdinalIgnoreCase);
+            }
+        }
+    }
+
+    public IReadOnlyDictionary<string, AppPreferences> PreferencesSnapshot
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return new Dictionary<string, AppPreferences>(_preferences, StringComparer.OrdinalIgnoreCase);
+            }
+        }
+    }
+
+    /// <summary>Apps seen since Gesher started, muted apps and apps with preferences.</summary>
+    public IReadOnlyList<string> KnownApps
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _seen.Keys.Union(_blocked, StringComparer.OrdinalIgnoreCase)
+                    .Union(_preferences.Keys, StringComparer.OrdinalIgnoreCase)
+                    .ToArray();
+            }
+        }
+    }
+
+    public AppPreferences GetPreferences(string appIdentifier)
+    {
+        lock (_gate)
+        {
+            return _preferences.GetValueOrDefault(appIdentifier?.Trim() ?? string.Empty) ?? new();
+        }
+    }
+
+    public void SetPreferences(string appIdentifier, AppPreferences preferences)
+    {
+        ArgumentNullException.ThrowIfNull(preferences);
+        if (string.IsNullOrWhiteSpace(appIdentifier))
+        {
+            return;
+        }
+
+        string? name = string.IsNullOrWhiteSpace(preferences.Name) ? null : preferences.Name.Trim();
+        if (name?.Length > AppPreferences.MaxNameLength)
+        {
+            name = name[..AppPreferences.MaxNameLength];
+        }
+
+        string? icon = preferences.Icon is { } choice && AppIcons.IsValidChoice(choice) ? choice : null;
+        AppPreferences clean = preferences with { Name = name, Icon = icon };
+        lock (_gate)
+        {
+            if (clean == new AppPreferences())
+            {
+                _preferences.Remove(appIdentifier.Trim());
+                return;
+            }
+
+            _preferences[appIdentifier.Trim()] = clean;
+        }
+    }
+
+    public bool HasPhoneName(string appIdentifier)
+    {
+        lock (_gate)
+        {
+            return _phoneNames.ContainsKey(appIdentifier?.Trim() ?? string.Empty);
+        }
+    }
+
+    public void SetPhoneName(string appIdentifier, string name)
+    {
+        if (string.IsNullOrWhiteSpace(appIdentifier) || string.IsNullOrWhiteSpace(name))
+        {
+            return;
+        }
+
+        lock (_gate)
+        {
+            _phoneNames[appIdentifier.Trim()] = name.Trim();
+        }
+    }
+
+    public void MarkSeen(string appIdentifier, byte category)
+    {
+        if (string.IsNullOrWhiteSpace(appIdentifier))
+        {
+            return;
+        }
+
+        lock (_gate)
+        {
+            _seen[appIdentifier.Trim()] = category;
+        }
+    }
+
+    public byte LastCategory(string appIdentifier)
+    {
+        lock (_gate)
+        {
+            return _seen.GetValueOrDefault(appIdentifier?.Trim() ?? string.Empty);
+        }
+    }
+
+    /// <summary>Names saved by earlier versions. One that differs from the built-in name was chosen by the user.</summary>
+    public void ImportLegacyNames(IReadOnlyDictionary<string, string> names)
+    {
+        Dictionary<string, string> defaults = DefaultNames();
+        foreach ((string id, string name) in names)
+        {
+            if (!string.IsNullOrWhiteSpace(id) && !string.IsNullOrWhiteSpace(name) &&
+                GetPreferences(id).Name is null &&
+                !string.Equals(defaults.GetValueOrDefault(id.Trim()), name.Trim(), StringComparison.Ordinal))
+            {
+                SetPreferences(id, GetPreferences(id) with { Name = name });
+            }
+        }
+    }
 
     public void SetBlocked(string appIdentifier, bool blocked)
     {
@@ -54,13 +199,16 @@ public sealed class AppCatalog
         }
 
         string id = appIdentifier.Trim();
-        if (blocked)
+        lock (_gate)
         {
-            _blocked.Add(id);
-            return;
-        }
+            if (blocked)
+            {
+                _blocked.Add(id);
+                return;
+            }
 
-        _blocked.Remove(id);
+            _blocked.Remove(id);
+        }
     }
 
     public string ResolveDisplayName(string appIdentifier)
@@ -71,9 +219,15 @@ public sealed class AppCatalog
         }
 
         string key = appIdentifier.Trim();
-        if (_names.TryGetValue(key, out string? name))
+        lock (_gate)
         {
-            return name;
+            string? name = _preferences.GetValueOrDefault(key)?.Name ??
+                           _phoneNames.GetValueOrDefault(key) ??
+                           _names.GetValueOrDefault(key);
+            if (name is not null)
+            {
+                return name;
+            }
         }
 
         return HumanizeBundleId(key);
@@ -110,25 +264,17 @@ public sealed class AppCatalog
         return new string(buffer[..n]);
     }
 
-    public void MergeNames(IReadOnlyDictionary<string, string> names)
-    {
-        foreach ((string key, string value) in names)
-        {
-            if (!string.IsNullOrWhiteSpace(key) && !string.IsNullOrWhiteSpace(value))
-            {
-                _names[key.Trim()] = value.Trim();
-            }
-        }
-    }
-
     public void ReplaceBlocked(IEnumerable<string> blocked)
     {
-        _blocked.Clear();
-        foreach (string id in blocked)
+        lock (_gate)
         {
-            if (!string.IsNullOrWhiteSpace(id))
+            _blocked.Clear();
+            foreach (string id in blocked)
             {
-                _blocked.Add(id.Trim());
+                if (!string.IsNullOrWhiteSpace(id))
+                {
+                    _blocked.Add(id.Trim());
+                }
             }
         }
     }

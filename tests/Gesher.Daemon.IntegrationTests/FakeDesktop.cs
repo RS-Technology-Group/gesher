@@ -9,6 +9,7 @@ internal sealed class FakeDesktop : IPathMethodHandler
     public bool HandlesChildPaths => false;
     internal Channel<(string Summary, string Body)> Bodies { get; } = Channel.CreateUnbounded<(string, string)>();
     internal Channel<string[]> Actions { get; } = Channel.CreateUnbounded<string[]>();
+    internal Channel<(string App, string Icon)> Headers { get; } = Channel.CreateUnbounded<(string, string)>();
     internal Channel<uint> ClosedIds { get; } = Channel.CreateUnbounded<uint>();
     internal TaskCompletionSource<uint> Closed { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
@@ -49,9 +50,9 @@ internal sealed class FakeDesktop : IPathMethodHandler
         Reader reader = context.Request.GetBodyReader();
         if (context.Request.MemberAsString == "Notify")
         {
-            _ = reader.ReadString();
+            string app = reader.ReadString();
             _ = reader.ReadUInt32();
-            _ = reader.ReadString();
+            Headers.Writer.TryWrite((app, reader.ReadString()));
             string summary = reader.ReadString();
             string body = reader.ReadString();
             string[] actions = reader.ReadArrayOfString();

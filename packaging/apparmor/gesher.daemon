@@ -25,6 +25,9 @@ profile gesher.daemon /usr/lib/gesher/Gesher.Daemon flags=(attach_disconnected,c
   /etc/dotnet/** r,
   /usr/share/zoneinfo/** rk,
   /etc/machine-id rk,
+  # Looks for the icon of the same app on Linux.
+  /usr/{,local/}share/{icons,pixmaps}/{,**} r,
+  /var/lib/flatpak/{exports,app}/** r,
   /etc/ssl/openssl.cnf r,
 
   owner @{HOME}/.config/gesher/ rw,

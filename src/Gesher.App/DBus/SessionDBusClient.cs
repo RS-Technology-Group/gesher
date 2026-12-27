@@ -360,6 +360,60 @@ public sealed class SessionDBusClient : IAsyncDisposable
             null);
     }
 
+    public async Task<IReadOnlyList<AppPreferencesDto>> GetAppPreferencesAsync(CancellationToken token)
+    {
+        await ConnectAsync(token);
+        MessageBuffer request;
+        {
+            using MessageWriter writer = _connection.GetMessageWriter();
+            writer.WriteMethodCallHeader(destination: SessionDBusNames.Service, path: SessionDBusNames.Path,
+                @interface: SessionDBusNames.Interface, member: "GetAppPreferences");
+            request = writer.CreateMessage();
+        }
+
+        return await _connection.CallMethodAsync(request, static (Message message, object? _) =>
+        {
+            Reader reader = message.GetBodyReader();
+            return SessionStateCodec.ReadAppPreferences(ref reader);
+        }, null);
+    }
+
+    public async Task<bool> SetAppPreferencesAsync(AppPreferencesDto app, CancellationToken token)
+    {
+        ArgumentNullException.ThrowIfNull(app);
+        await ConnectAsync(token);
+        MessageBuffer request;
+        {
+            using MessageWriter writer = _connection.GetMessageWriter();
+            writer.WriteMethodCallHeader(destination: SessionDBusNames.Service, path: SessionDBusNames.Path,
+                @interface: SessionDBusNames.Interface, member: "SetAppPreferences", signature: "sssbb");
+            writer.WriteString(app.AppIdentifier);
+            writer.WriteString(app.CustomName);
+            writer.WriteString(app.CustomIcon);
+            writer.WriteBool(app.ShowBanners);
+            writer.WriteBool(app.ShowPreview);
+            request = writer.CreateMessage();
+        }
+
+        return await _connection.CallMethodAsync(request,
+            static (Message message, object? _) => message.GetBodyReader().ReadBool(), null);
+    }
+
+    public async Task ClearNotificationsAsync(uint[] uids, CancellationToken token)
+    {
+        await ConnectAsync(token);
+        MessageBuffer request;
+        {
+            using MessageWriter writer = _connection.GetMessageWriter();
+            writer.WriteMethodCallHeader(destination: SessionDBusNames.Service, path: SessionDBusNames.Path,
+                @interface: SessionDBusNames.Interface, member: "ClearNotifications", signature: "au");
+            writer.WriteArray(uids);
+            request = writer.CreateMessage();
+        }
+
+        await _connection.CallMethodAsync(request);
+    }
+
     public async Task<bool> SetNotificationAppBlockedAsync(
         string appIdentifier,
         bool blocked,
