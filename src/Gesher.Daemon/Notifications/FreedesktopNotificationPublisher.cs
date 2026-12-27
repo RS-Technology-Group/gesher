@@ -57,7 +57,7 @@ public sealed class FreedesktopNotificationPublisher : IAsyncDisposable
         string address,
         AppIconResolver? icons = null)
     {
-        _icons = icons ?? new AppIconResolver(string.Empty, []);
+        _icons = icons ?? new AppIconResolver([]);
         _notifications = notifications ?? throw new ArgumentNullException(nameof(notifications));
         _calls = calls ?? throw new ArgumentNullException(nameof(calls));
         _session = session ?? throw new ArgumentNullException(nameof(session));
@@ -681,7 +681,7 @@ public sealed class FreedesktopNotificationPublisher : IAsyncDisposable
             ["urgency"] = VariantValue.Byte(sticky ? (byte)2 : (byte)1),
             ["category"] = VariantValue.String(sticky ? "call.incoming" : "im")
         };
-        // The header icon is small and one color. Show a real logo or the user's image next to the text too.
+        // The header icon is small and one color. Show a real logo next to the text too.
         if (icon is not null && icon != AppIcons.Fallback && !icon.EndsWith("-symbolic", StringComparison.Ordinal))
         {
             hints["image-path"] = VariantValue.String(icon);

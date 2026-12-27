@@ -417,10 +417,9 @@ public sealed class SessionDBusClient : IAsyncDisposable
         {
             using MessageWriter writer = _connection.GetMessageWriter();
             writer.WriteMethodCallHeader(destination: SessionDBusNames.Service, path: SessionDBusNames.Path,
-                @interface: SessionDBusNames.Interface, member: "SetAppPreferences", signature: "sssbb");
+                @interface: SessionDBusNames.Interface, member: "SetAppPreferences", signature: "ssbb");
             writer.WriteString(app.AppIdentifier);
             writer.WriteString(app.CustomName);
-            writer.WriteString(app.CustomIcon);
             writer.WriteBool(app.ShowBanners);
             writer.WriteBool(app.ShowPreview);
             request = writer.CreateMessage();

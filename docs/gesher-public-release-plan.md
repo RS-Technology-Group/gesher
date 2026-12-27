@@ -244,8 +244,8 @@ Para o aceite, registrar os resultados no GNOME em temas claro e escuro, com jan
 Mostrar o mesmo nome e ícone do aplicativo de origem nos banners do GNOME e na aba Notifications do Gesher. Distinguir o nome do aplicativo, o título da notificação e a prévia da mensagem, respeitando o layout do desktop.
 
 - Priorizar o nome escolhido pelo usuário. Na ausência de personalização, consultar o nome de exibição pelo comando ANCS `Get App Attributes` e recorrer ao catálogo local se a consulta falhar. Confirmar o identificador do OneFootball antes de associar o nome exibido como `iLiga` a esse aplicativo.
-- Priorizar o ícone escolhido pelo usuário. Depois, procurar no tema do Linux e no catálogo local de ícones com licença compatível. Se nenhum estiver disponível, usar um ícone de categoria ou o do Gesher.
-- Em **Settings → Notifications → Applications**, oferecer **Edit display name**, **Change icon**, **Show desktop notifications**, **Show notification preview** e **Mute notifications**. Persistir as preferências por identificador do aplicativo e manter as traduções em português.
+- Não oferecer troca manual de ícone, nem buscar ícones na internet (decisões do proprietário em 27/12/2026). Procurar no tema do Linux e no catálogo local de ícones com licença compatível. Se nenhum estiver disponível, usar um ícone de categoria ou o do Gesher.
+- Em **Settings → Notifications → Applications**, oferecer **Edit display name**, **Show desktop notifications**, **Show notification preview** e **Mute notifications**. Persistir as preferências por identificador do aplicativo e manter as traduções em português.
 - Funcionar offline, sem APIs externas, downloads automáticos ou telemetria. Respeitar as restrições de tela bloqueada do GS-003 e as preferências globais de banners.
 - Manter o agrupamento e o destino do clique (GS-012) vinculados ao identificador original, mesmo após personalização. Seguir as diretrizes visuais do GS-013.
 

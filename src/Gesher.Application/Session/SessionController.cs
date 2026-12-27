@@ -397,8 +397,7 @@ public sealed class SessionController
         AppPreferences preferences,
         CancellationToken cancellationToken)
     {
-        if (string.IsNullOrWhiteSpace(appIdentifier) || appIdentifier.Length > 128 ||
-            (preferences.Icon is { } icon && !AppIcons.IsValidChoice(icon)))
+        if (string.IsNullOrWhiteSpace(appIdentifier) || appIdentifier.Length > 128)
         {
             return false;
         }

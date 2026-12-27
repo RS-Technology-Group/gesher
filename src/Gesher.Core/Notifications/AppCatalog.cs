@@ -120,8 +120,7 @@ public sealed class AppCatalog
             name = name[..AppPreferences.MaxNameLength];
         }
 
-        string? icon = preferences.Icon is { } choice && AppIcons.IsValidChoice(choice) ? choice : null;
-        AppPreferences clean = preferences with { Name = name, Icon = icon };
+        AppPreferences clean = preferences with { Name = name };
         lock (_gate)
         {
             if (clean == new AppPreferences())

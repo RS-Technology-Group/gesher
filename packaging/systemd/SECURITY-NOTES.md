@@ -29,7 +29,7 @@ Helper commands started by the daemon (`bluetoothctl`, `wpctl`, `pw-cli`) inheri
 
 The daemon handles data that comes from the phone, so it is the one confined first. Its profile does not restrict which D-Bus services it may contact.
 
-The app profile passed the same screens in enforce mode in a VM. It stays in complain mode because graphics drivers, themes and input methods differ between computers, and a missing rule would stop the window from opening. When enforced, the app can read image files in the home directory, because the user can pick one as an app icon.
+The app profile passed the same screens in enforce mode in a VM. It stays in complain mode because graphics drivers, themes and input methods differ between computers, and a missing rule would stop the window from opening.
 
 If something stops working, check for blocked operations with `sudo journalctl -k | grep 'DENIED.*gesher'`. To stop blocking while you investigate:
 

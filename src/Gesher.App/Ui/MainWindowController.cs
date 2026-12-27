@@ -546,7 +546,7 @@ public sealed class MainWindowController : IAsyncDisposable
         appsRow.AddSuffix(Gtk.Image.NewFromIconName("go-next-symbolic"));
         appsRow.SetActivatable(true);
         appsRow.OnActivated += (_, _) => new AppSettingsDialog(
-            _client, _window, _settings.IconDirectory, () => _ = ReloadAppsAsync()).Present();
+            _client, _window, () => _ = ReloadAppsAsync()).Present();
         banners.Add(appsRow);
 
         _trayIconSwitch = AddSettingSwitch("settings.tray_icon", "settings.tray_icon_sub", show =>

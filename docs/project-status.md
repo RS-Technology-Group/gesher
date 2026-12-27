@@ -34,7 +34,7 @@ Este arquivo resume o andamento do plano. Os critérios de aceite completos cont
 | GS-011 | P1 | Implementado no PR #7 | Testar [menu da bandeja, início automático e reconexão](gesher-public-release-plan.md#gs-011-menu-da-bandeja-e-reconexão-automática) no desktop real com telefone |
 | GS-012 | P1 | Implementado no PR #8. Clique confirmado com telefone real | Testar no desktop real a [abertura pelo clique](gesher-public-release-plan.md#gs-012-notification-click-actions--deep-linking) com a tela bloqueada e o fechamento do aviso pelo iPhone |
 | GS-013 | P1 | Implementado no PR #10 | Conferir [telas e acessibilidade](a11y-manual.md) em uma tela real e ouvir o Orca |
-| GS-014 | P1 | Implementado no PR #9 | Testar [nomes e ícones](gesher-public-release-plan.md#gs-014-smart-notification-identity--presentation) e **Limpar tudo** com telefone real |
+| GS-014 | P1 | Implementado no PR #9 | Sem troca manual de ícone e sem busca na internet, por decisão do proprietário. Testar [nomes e ícones](gesher-public-release-plan.md#gs-014-smart-notification-identity--presentation) e **Limpar tudo** com telefone real |
 
 ## Decisões e restrições
 
@@ -59,6 +59,7 @@ Este arquivo resume o andamento do plano. Os critérios de aceite completos cont
 | `feat/visual-identity-accessibility` | GS-013, sobre a branch anterior | PR #10 em rascunho |
 | `feat/apparmor-enforce` | GS-009 (AppArmor), sobre a branch anterior | PR #11 em rascunho |
 | `chore/project-governance` | GS-010, sobre a branch anterior | PR #12 em rascunho |
+| `feat/remove-custom-app-icons` | Remove a troca manual de ícone do GS-014, sobre a branch anterior | Somente local, sem PR e sem CI |
 
 Ordem de merge: #2 a #12, em sequência.
 
@@ -75,7 +76,7 @@ Mudanças da branch `feat/messages-and-desktop-banners`:
 | Verificação | Resultado | Escopo |
 |---|---|---|
 | Restore em locked mode e build Release | Aprovados, sem avisos | Branch `chore/release-integrity` |
-| Testes automatizados | 288 aprovados | Branch `feat/visual-identity-accessibility` |
+| Testes automatizados | 281 aprovados | Branch `feat/remove-custom-app-icons` |
 | Teste de privacidade dos diagnósticos | Aprovado | Branch `chore/release-integrity` |
 | CI, mutação e CodeQL | Aprovados | PRs #2 a #8 |
 | Perfil AppArmor do app em enforce | Telas principais, Aplicativos e bandeja sem recusas. O pacote mantém este perfil só registrando | GNOME em VM, telefone simulado |

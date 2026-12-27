@@ -133,12 +133,11 @@ public sealed class GesherSessionDBusHost : IPathMethodHandler, IAsyncDisposable
             <arg direction="out" type="a(ssb)" name="apps"/>
           </method>
           <method name="GetAppPreferences">
-            <arg direction="out" type="a(sssssbbb)" name="apps"/>
+            <arg direction="out" type="a(ssssbbb)" name="apps"/>
           </method>
           <method name="SetAppPreferences">
             <arg direction="in" type="s" name="app_identifier"/>
             <arg direction="in" type="s" name="display_name"/>
-            <arg direction="in" type="s" name="icon"/>
             <arg direction="in" type="b" name="show_banners"/>
             <arg direction="in" type="b" name="show_preview"/>
             <arg direction="out" type="b" name="accepted"/>
@@ -312,7 +311,7 @@ public sealed class GesherSessionDBusHost : IPathMethodHandler, IAsyncDisposable
             "SetDesktopBanners" => signature == "bb",
             "SetAutoReconnect" or "SetReconnectPaused" => signature == "b",
             "SetNotificationAppBlocked" => signature == "sb",
-            "SetAppPreferences" => signature == "sssbb",
+            "SetAppPreferences" => signature == "ssbb",
             "ClearNotifications" => signature == "au",
             "GetState" or "RequestConnect" or "AcceptConsent" or "CancelEnrollment"
                 or "ConfirmDevice" or "RejectDevice" or "Disconnect" or "Reconnect"
@@ -497,10 +496,8 @@ public sealed class GesherSessionDBusHost : IPathMethodHandler, IAsyncDisposable
                         Reader body = context.Request.GetBodyReader();
                         string appId = body.ReadString();
                         string name = PlainText.Sanitize(body.ReadString());
-                        string icon = body.ReadString();
                         AppPreferences preferences = new(
                             name.Length == 0 ? null : name,
-                            icon.Length == 0 ? null : icon,
                             body.ReadBool(),
                             body.ReadBool());
                         ReplyBool(context, await _controller.SetNotificationAppPreferencesAsync(
@@ -834,7 +831,7 @@ public sealed class GesherSessionDBusHost : IPathMethodHandler, IAsyncDisposable
 
     private void ReplyAppPreferences(MethodContext context, IReadOnlyList<NotificationAppSettings> items)
     {
-        MessageWriter writer = context.CreateReplyWriter("a(sssssbbb)");
+        MessageWriter writer = context.CreateReplyWriter("a(ssssbbb)");
         try
         {
             ArrayStart array = writer.WriteArrayStart(DBusType.Struct);
@@ -845,7 +842,6 @@ public sealed class GesherSessionDBusHost : IPathMethodHandler, IAsyncDisposable
                 writer.WriteString(item.DisplayName);
                 writer.WriteString(item.Preferences.Name ?? string.Empty);
                 writer.WriteString(_banners?.ResolveIcon(item.AppIdentifier) ?? AppIcons.Fallback);
-                writer.WriteString(item.Preferences.Icon ?? string.Empty);
                 writer.WriteBool(item.Muted);
                 writer.WriteBool(item.Preferences.ShowBanners);
                 writer.WriteBool(item.Preferences.ShowPreview);

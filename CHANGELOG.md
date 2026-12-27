@@ -21,7 +21,7 @@
 - Stop showing the same iPhone notifications again every 45 seconds. Notifications already on the iPhone when Gesher connects are listed without a banner.
 - Close a desktop notification after it is read or dismissed on the iPhone.
 - Show the iPhone app's own name and an icon in desktop notifications and in Gesher. The sender and the message are on separate lines.
-- Add Settings > Applications to change the name and icon of each app, hide its preview, keep it off the desktop or mute it.
+- Add Settings > Applications to change the name of each app, hide its preview, keep it off the desktop or mute it.
 - Add Clear all to Notifications. It also clears them on the iPhone and never touches a ringing call.
 - Remove a notification from the list in Gesher after it is read or dismissed on the iPhone.
 - Fix the missing or leftover tray icon on Ubuntu.

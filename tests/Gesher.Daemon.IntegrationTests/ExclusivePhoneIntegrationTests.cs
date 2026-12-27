@@ -444,11 +444,9 @@ public sealed class ExclusivePhoneIntegrationTests
             desktop.AddMethodHandler(banners);
             await desktop.RequestNameAsync("org.freedesktop.Notifications", RequestNameOptions.Default);
 
-            string image = new string('a', 32) + ".png";
-            await File.WriteAllBytesAsync(Path.Combine(folder, image), [1]);
             Directory.CreateDirectory(Path.Combine(folder, "icons/hicolor/scalable/apps"));
             await File.WriteAllBytesAsync(Path.Combine(folder, "icons/hicolor/scalable/apps/whatsapp.svg"), [1]);
-            Gesher.Daemon.Notifications.AppIconResolver icons = new(folder, [folder]);
+            Gesher.Daemon.Notifications.AppIconResolver icons = new([folder]);
             await using Gesher.Daemon.Notifications.FreedesktopNotificationPublisher publisher = new(
                 session.Notifications, session.Calls, session, new FixedScreenLockProbe(false),
                 fixture.Daemon.Address, icons);
@@ -475,11 +473,11 @@ public sealed class ExclusivePhoneIntegrationTests
             Assert.Equal(("unknown · Gesher", "gesher"), (await ShowAsync("some.unknown")).Header);
 
             // Two apps with the same name stay separate.
-            Assert.True(await SetAsync("net.whatsapp.WhatsApp", new(Name: "Same", Icon: image)));
+            Assert.True(await SetAsync("net.whatsapp.WhatsApp", new(Name: "Same")));
             Assert.Equal(123u, await banners.ClosedIds.Reader.ReadAsync(timeout.Token));
             Assert.True(await SetAsync("some.unknown", new(Name: "Same")));
             var first = await ShowAsync("net.whatsapp.WhatsApp");
-            Assert.Equal((("Same · Gesher", Path.Combine(folder, image)), "Ada"), (first.Header, first.Text.Summary));
+            Assert.Equal((("Same · Gesher", "whatsapp"), "Ada"), (first.Header, first.Text.Summary));
             var second = await ShowAsync("some.unknown");
             Assert.Equal((("Same · Gesher", "gesher"), "Ada"), (second.Header, second.Text.Summary));
 
@@ -497,13 +495,12 @@ public sealed class ExclusivePhoneIntegrationTests
             await Task.Delay(200, timeout.Token);
             Assert.False(banners.Bodies.Reader.TryRead(out _));
 
-            Assert.False(await SetAsync("some.unknown", new(Icon: "/etc/passwd")));
-            Assert.Equal("chat-message-new-symbolic", new Gesher.Daemon.Notifications.AppIconResolver(folder + "/none", []).Resolve(
+            Assert.Equal("chat-message-new-symbolic", new Gesher.Daemon.Notifications.AppIconResolver([]).Resolve(
                 session.Notifications.Apps, "net.whatsapp.WhatsApp"));
 
             AppCatalog restored = new();
             await new FileAppCatalogStore(path).LoadIntoAsync(restored, timeout.Token);
-            Assert.Equal(new AppPreferences(Name: "Same", Icon: image), restored.GetPreferences("net.whatsapp.WhatsApp"));
+            Assert.Equal(new AppPreferences(Name: "Same"), restored.GetPreferences("net.whatsapp.WhatsApp"));
             Assert.False(restored.GetPreferences("some.unknown").ShowBanners);
             Assert.True(restored.IsBlocked("a.mail"));
             Assert.DoesNotContain("Secret", await File.ReadAllTextAsync(path));
