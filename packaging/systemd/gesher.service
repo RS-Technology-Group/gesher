@@ -9,16 +9,32 @@ ExecStart=%h/.local/share/gesher/Gesher.Daemon
 WorkingDirectory=%h/.local/share/gesher
 Restart=on-failure
 RestartSec=2
-NoNewPrivileges=true
-PrivateTmp=true
+UMask=0077
+LimitCORE=0
+ConfigurationDirectory=gesher
+ConfigurationDirectoryMode=0700
 RuntimeDirectory=gesher-obex
 RuntimeDirectoryMode=0700
 RuntimeDirectoryPreserve=no
+
+# Enforced for user services through seccomp and process flags.
+NoNewPrivileges=true
+RestrictAddressFamilies=AF_UNIX
+RestrictNamespaces=true
+RestrictSUIDSGID=true
+LockPersonality=true
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged
+SystemCallErrorNumber=EPERM
+
+# These need user namespaces. Default Ubuntu ignores them. See SECURITY-NOTES.md.
+PrivateTmp=true
 ProtectSystem=strict
 ProtectHome=read-only
-ReadWritePaths=%h/.config/gesher %h/.local/share/gesher
-RestrictAddressFamilies=AF_UNIX
-LimitCORE=0
+
+# The diagnostics socket would let other processes request memory dumps.
+Environment=DOTNET_EnableDiagnostics=0
 Environment=DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=0
 Environment=DOTNET_HOSTBUILDER__RELOADCONFIGONCHANGE=false
 

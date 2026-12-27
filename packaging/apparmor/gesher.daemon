@@ -1,29 +1,94 @@
-# Draft AppArmor profile for Gesher.Daemon (Fase 7).
-# Install: copy to /etc/apparmor.d/gesher.daemon and adjust binary path, then
-#   sudo apparmor_parser -r /etc/apparmor.d/gesher.daemon
-# Requires packaging path /usr/lib/gesher/Gesher.Daemon (Fase 8).
+# AppArmor profile for Gesher.Daemon. Complain mode logs violations without blocking them.
 
+abi <abi/4.0>,
 #include <tunables/global>
 
 profile gesher.daemon /usr/lib/gesher/Gesher.Daemon flags=(attach_disconnected,complain) {
   #include <abstractions/base>
-  #include <abstractions/nameservice>
+  #include <abstractions/nameservice-strict>
+  #include <abstractions/dbus-strict>
+  #include <abstractions/dbus-session-strict>
 
-  /usr/lib/gesher/** mr,
+  # BlueZ, login1 and the desktop services Gesher uses.
+  dbus (send, receive, bind) bus=system,
+  dbus (send, receive, bind) bus=session,
+  unix (create, connect, send, receive, getattr, getopt, setopt, shutdown) type=stream,
+  # Ubuntu can stack unprivileged_userns on these labels.
+  signal (send, receive) peer=gesher.daemon**,
+  ptrace (read, readby) peer=gesher.daemon**,
+  signal (receive) peer=unconfined,
+
+  /usr/lib/gesher/ r,
+  /usr/lib/gesher/** mrk,
   /usr/share/dotnet/** mr,
   /usr/lib/dotnet/** mr,
   /etc/dotnet/** r,
+  /usr/share/zoneinfo/** rk,
+  /etc/machine-id rk,
+  /etc/ssl/openssl.cnf r,
 
+  owner @{HOME}/.config/gesher/ rw,
   owner @{HOME}/.config/gesher/** rwk,
-  owner @{HOME}/.local/share/gesher/** rwk,
+  owner @{run}/user/@{uid}/gesher-obex/ rw,
+  owner @{run}/user/@{uid}/gesher-obex/** rwk,
 
-  /run/dbus/system_bus_socket rw,
-  /var/run/dbus/system_bus_socket rw,
-  owner /run/user/[0-9]*/bus rw,
+  @{PROC}/ r,
+  @{PROC}/cmdline r,
+  @{PROC}/sys/kernel/** r,
+  @{PROC}/sys/vm/** r,
+  owner @{PROC}/@{pid}/** r,
+  # .NET walks the process tree when it stops a helper.
+  @{PROC}/@{pid}/{stat,status,cmdline} rk,
+  @{PROC}/@{pid}/task/ r,
+  @{PROC}/@{pid}/task/@{tid}/{stat,status} rk,
+  owner @{PROC}/@{pid}/task/@{tid}/comm rw,
+  owner @{PROC}/@{pid}/coredump_filter rw,
+  @{sys}/devices/** r,
+  @{sys}/fs/cgroup/** r,
+  @{sys}/kernel/mm/** r,
 
-  /sys/devices/** r,
-  /dev/rfkill r,
+  # Fixed helper commands for advertising and call audio.
+  /usr/lib/gesher/scripts/advertise-ancs-solicit.sh Cx -> tools,
+  /usr/bin/{bluetoothctl,wpctl,pw-cli} Cx -> tools,
+
+  # Tracing is unused.
+  deny /dev/shm/lttng-ust-wait-* rw,
 
   deny network inet,
   deny network inet6,
+
+  profile tools flags=(attach_disconnected,complain) {
+    #include <abstractions/base>
+    #include <abstractions/bash>
+    #include <abstractions/nameservice-strict>
+    #include <abstractions/dbus-strict>
+
+    dbus (send, receive) bus=system peer=(name=org.bluez),
+    dbus (send, receive) bus=system peer=(label=unconfined),
+    unix (create, connect, send, receive, getattr, getopt, setopt, shutdown) type=stream,
+    signal (send, receive) peer=gesher.daemon**,
+    ptrace (readby) peer=gesher.daemon**,
+
+    /usr/lib/gesher/scripts/advertise-ancs-solicit.sh r,
+    /usr/bin/{bash,dash,env,sleep,bluetoothctl,wpctl,pw-cli} mrix,
+    # Ubuntu 26.04 provides env and sleep from uutils.
+    /usr/lib/cargo/bin/coreutils/{env,sleep} mrix,
+    /usr/share/pipewire/** r,
+    /usr/share/wireplumber/** r,
+    /etc/pipewire/** r,
+    /etc/inputrc r,
+    /usr/share/terminfo/** r,
+    owner @{run}/user/@{uid}/pipewire-* rw,
+    owner @{PROC}/@{pid}/** r,
+    owner @{PROC}/@{pid}/task/@{tid}/comm rw,
+    @{sys}/devices/virtual/dmi/id/{bios_vendor,board_vendor,product_name,sys_vendor} r,
+
+    # Not needed by the helpers.
+    deny /dev/tty rw,
+    deny @{run}/user/@{uid}/bus rw,
+    deny @{HOME}/.cache/.bluetoothctl_history* rwk,
+
+    deny network inet,
+    deny network inet6,
+  }
 }
