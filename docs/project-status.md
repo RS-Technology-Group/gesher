@@ -13,7 +13,7 @@ Este arquivo resume o andamento do plano. Os critérios de aceite completos cont
 |---|---|---|
 | 1. Higiene e CI | Concluída, exceto o histórico do GS-001 | Nenhuma no momento |
 | 2. Privacidade e segurança | Código pronto, validação pendente | Testar em desktop e telefone reais com dados sintéticos |
-| 3. Distribuição | GS-007 e GS-008 implementados localmente | Rodar o CI, criar a chave de assinatura e seguir com o hardening |
+| 3. Distribuição | GS-007 e GS-008 implementados localmente | Rodar o CI e seguir com o hardening |
 | 4. Testes e beta | Não iniciada | Smoke em VM Ubuntu limpa |
 | 5. GO/NO-GO | Não iniciada | Depende das fases anteriores |
 
@@ -28,7 +28,7 @@ Este arquivo resume o andamento do plano. Os critérios de aceite completos cont
 | GS-005 | P1 | Código pronto | Conferir o relatório de suporte em uso real |
 | GS-006 | P1 | Risco documentado | Aceitar o risco ou exigir confirmação para SMS e chamadas |
 | GS-007 | P1 | Implementado localmente | Rodar o CI e testar em VM com systemd e Bluetooth reais |
-| GS-008 | P1 | Implementado localmente | Chave do proprietário, execução no GitHub e troca da release v0.1.0 |
+| GS-008 | P1 | Implementado localmente | Execução no GitHub, assinatura da candidata e troca da release v0.1.0 |
 | GS-009 | P1 | Pendente | AppArmor, VM limpa, compatibilidade, beta e revisão externa |
 | GS-010 | P1 | Pendente | Proteção da `main` e templates de issues |
 
@@ -86,7 +86,8 @@ Mudanças da branch `feat/messages-and-desktop-banners`:
 - [ ] Corrigir o isolamento do serviço (ver riscos).
 - [x] Gerar SBOM, checksums e informações do build em cada candidata.
 - [x] Criar scripts de assinatura local e verificação, e o workflow de candidata.
-- [ ] Proprietário: criar a chave de assinatura e publicar a impressão digital ([guia](releasing.md)).
+- [x] Criar a chave de assinatura e registrar a impressão digital no `SECURITY.md`. Validade: 26/12/2028.
+- [ ] Publicar a impressão digital também fora do GitHub, por exemplo em rsouza.dev.
 - [ ] Executar o workflow de candidata no GitHub, depois que ele chegar à `main`.
 - [ ] Assinar a candidata e marcar a release v0.1.0 como pre-release, com autorização.
 
@@ -101,6 +102,6 @@ Mudanças da branch `feat/messages-and-desktop-banners`:
 
 1. Validar a Fase 2 e decidir sobre o merge do PR #2.
 2. Testar a interface da branch local e abrir um PR separado.
-3. Rodar o CI do GS-007 e do GS-008, criar a chave de assinatura e seguir com o hardening.
+3. Rodar o CI do GS-007 e do GS-008 e seguir com o hardening.
 4. Executar o smoke em VM limpa e o beta fechado.
 5. Retomar o GS-001 antes de qualquer mudança de visibilidade.

@@ -69,9 +69,15 @@ The private repository previously rejected CodeQL uploads because code scanning 
 
 ## Verifying releases
 
-No release signing key has been published yet, and the current 0.1.0 release is unsigned. Treat any signature that claims to be from Gesher as untrusted until the full key fingerprint appears here.
+Releases are signed with this OpenPGP key, `Gesher Releases <infra@rsouza.dev>`, valid until 2028-12-26:
 
-For a signed release, download all of its files into an empty directory. Get the public key from `packaging/release-key.asc` and compare its fingerprint with the one listed here and in a second official place:
+```text
+BB1C D50D 2D0F 51F3 A705  9F3F 5611 7BC6 6E71 AD33
+```
+
+The current 0.1.0 release predates this key and is unsigned. Do not trust a signature made with any other key.
+
+For a signed release, download all of its files into an empty directory. Get the public key from `packaging/release-key.asc` and compare its fingerprint with the one above:
 
 ```bash
 gpg --show-keys --with-fingerprint release-key.asc
