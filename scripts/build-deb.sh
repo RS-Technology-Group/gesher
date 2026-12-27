@@ -42,7 +42,7 @@ dotnet restore "${ROOT}/Gesher.slnx" --locked-mode
 for project in Daemon App; do
   dotnet publish "${ROOT}/src/Gesher.${project}/Gesher.${project}.csproj" \
     -c Release -r linux-x64 --self-contained false --no-restore \
-    -p:PathMap="${ROOT}=/_" -o "${PUBLISH}/${project}"
+    -p:ContinuousIntegrationBuild=true -o "${PUBLISH}/${project}"
 done
 
 # Both programs share one directory. Refuse to let one overwrite a different file.
