@@ -24,6 +24,10 @@ public sealed class FreedesktopNotificationPublisher : IAsyncDisposable
     private readonly object _gate = new();
     private IDisposable? _actionSubscription;
     private IDisposable? _closedSubscription;
+    private IDisposable? _screenSubscription;
+    private readonly HashSet<uint> _previews = [];
+    private long _lockGeneration;
+    private bool _screenSaverActive;
     private uint _callNotificationId;
     private bool _started;
 
@@ -32,13 +36,21 @@ public sealed class FreedesktopNotificationPublisher : IAsyncDisposable
         CallEventService calls,
         SessionController session,
         IScreenLockProbe screenLock)
+        : this(notifications, calls, session, screenLock, DBusAddress.Session!) { }
+
+    internal FreedesktopNotificationPublisher(
+        AncsNotificationService notifications,
+        CallEventService calls,
+        SessionController session,
+        IScreenLockProbe screenLock,
+        string address)
     {
         _notifications = notifications ?? throw new ArgumentNullException(nameof(notifications));
         _calls = calls ?? throw new ArgumentNullException(nameof(calls));
         _session = session ?? throw new ArgumentNullException(nameof(session));
         _screenLock = screenLock ?? throw new ArgumentNullException(nameof(screenLock));
         _coalescer = new AppNotificationCoalescer();
-        _connection = new DBusConnection(DBusAddress.Session!);
+        _connection = new DBusConnection(address);
     }
 
     public async Task StartAsync(CancellationToken cancellationToken)
@@ -71,7 +83,7 @@ public sealed class FreedesktopNotificationPublisher : IAsyncDisposable
             {
                 if (notification.HasValue)
                 {
-                    OnActionInvoked(notification.Value.id, notification.Value.key);
+                    _ = OnActionInvokedAsync(notification.Value.id, notification.Value.key);
                 }
             },
             false,
@@ -106,6 +118,25 @@ public sealed class FreedesktopNotificationPublisher : IAsyncDisposable
             ObserverFlags.None,
             null);
 
+        _screenSubscription = await _connection.AddMatchAsync(
+            new MatchRule
+            {
+                Type = MessageType.Signal,
+                Sender = "org.gnome.ScreenSaver",
+                Interface = "org.gnome.ScreenSaver",
+                Path = "/org/gnome/ScreenSaver",
+                Member = "ActiveChanged"
+            },
+            static (Message message, object? _) => message.GetBodyReader().ReadBool(),
+            active =>
+            {
+                if (active.HasValue)
+                {
+                    OnScreenChanged(active.Value);
+                }
+            },
+            false, ObserverFlags.None, null);
+
         _notifications.NotificationAdded += OnNotificationAdded;
         _calls.CallChanged += OnCallChanged;
         _started = true;
@@ -121,6 +152,7 @@ public sealed class FreedesktopNotificationPublisher : IAsyncDisposable
 
         _actionSubscription?.Dispose();
         _closedSubscription?.Dispose();
+        _screenSubscription?.Dispose();
         _connection.Dispose();
         return ValueTask.CompletedTask;
     }
@@ -140,10 +172,35 @@ public sealed class FreedesktopNotificationPublisher : IAsyncDisposable
         _ = HandleCallChangedAsync(call);
     }
 
+    private void OnScreenChanged(bool active)
+    {
+        uint[] ids;
+        lock (_gate)
+        {
+            _screenSaverActive = active;
+            if (!active)
+            {
+                return;
+            }
+
+            _lockGeneration++;
+            ids = [.. _previews];
+            _previews.Clear();
+            _callNotificationId = 0;
+        }
+
+        _coalescer.Clear();
+        foreach (uint id in ids)
+        {
+            _ = CloseNotificationAsync(id);
+        }
+    }
+
     private void OnNotificationClosed(uint id)
     {
         lock (_gate)
         {
+            _previews.Remove(id);
             if (_callNotificationId == id)
             {
                 _callNotificationId = 0;
@@ -153,6 +210,15 @@ public sealed class FreedesktopNotificationPublisher : IAsyncDisposable
         _coalescer.ForgetByNotificationId(id);
     }
 
+    private async Task<bool> IsHiddenAsync()
+    {
+        bool locked = await _screenLock.IsLockedAsync(CancellationToken.None);
+        lock (_gate)
+        {
+            return locked || _screenSaverActive;
+        }
+    }
+
     private async Task PublishCoalescedAsync(AncsNotification notification)
     {
         try
@@ -160,7 +226,7 @@ public sealed class FreedesktopNotificationPublisher : IAsyncDisposable
             string appName = _notifications.ResolveAppDisplayName(notification.AppIdentifier);
             string title = PlainText.Sanitize(notification.Title);
             string message = PlainText.Sanitize(notification.Message);
-            bool locked = await _screenLock.IsLockedAsync(CancellationToken.None);
+            bool locked = await IsHiddenAsync();
             if (locked)
             {
                 (string summary, string body) = DesktopNotificationPrivacy.ForApp(
@@ -168,7 +234,7 @@ public sealed class FreedesktopNotificationPublisher : IAsyncDisposable
                     appName,
                     title,
                     message);
-                await PublishAsync(summary, body, actions: [], sticky: false, replacesId: 0);
+                await PublishAsync(summary, body, actions: [], sticky: false, replacesId: 0, hidden: true);
                 return;
             }
 
@@ -207,7 +273,7 @@ public sealed class FreedesktopNotificationPublisher : IAsyncDisposable
                     replaces = _callNotificationId;
                 }
 
-                bool locked = await _screenLock.IsLockedAsync(CancellationToken.None);
+                bool locked = await IsHiddenAsync();
                 (string summary, string body) = DesktopNotificationPrivacy.ForCall(
                     locked,
                     CallBannerCopy.CallerLabel(call),
@@ -215,9 +281,9 @@ public sealed class FreedesktopNotificationPublisher : IAsyncDisposable
                 uint id = await PublishAsync(
                     summary,
                     body,
-                    CallBannerCopy.Actions(CallPhase.Ringing),
+                    locked ? [] : CallBannerCopy.Actions(CallPhase.Ringing),
                     sticky: true,
-                    replaces);
+                    replaces, hidden: locked);
                 lock (_gate)
                 {
                     _callNotificationId = id;
@@ -234,7 +300,7 @@ public sealed class FreedesktopNotificationPublisher : IAsyncDisposable
                     replaces = _callNotificationId;
                 }
 
-                bool locked = await _screenLock.IsLockedAsync(CancellationToken.None);
+                bool locked = await IsHiddenAsync();
                 (string summary, string body) = DesktopNotificationPrivacy.ForCall(
                     locked,
                     CallBannerCopy.CallerLabel(call),
@@ -242,9 +308,9 @@ public sealed class FreedesktopNotificationPublisher : IAsyncDisposable
                 uint id = await PublishAsync(
                     summary,
                     body,
-                    CallBannerCopy.Actions(CallPhase.Active),
+                    locked ? [] : CallBannerCopy.Actions(CallPhase.Active),
                     sticky: true,
-                    replaces);
+                    replaces, hidden: locked);
                 lock (_gate)
                 {
                     _callNotificationId = id;
@@ -267,7 +333,7 @@ public sealed class FreedesktopNotificationPublisher : IAsyncDisposable
 
             if (call.Phase == CallPhase.Missed)
             {
-                bool locked = await _screenLock.IsLockedAsync(CancellationToken.None);
+                bool locked = await IsHiddenAsync();
                 (string summary, string body) = DesktopNotificationPrivacy.ForCall(
                     locked,
                     CallBannerCopy.CallerLabel(call),
@@ -275,9 +341,9 @@ public sealed class FreedesktopNotificationPublisher : IAsyncDisposable
                 await PublishAsync(
                     summary,
                     body,
-                    CallBannerCopy.Actions(CallPhase.Missed),
+                    locked ? [] : CallBannerCopy.Actions(CallPhase.Missed),
                     sticky: false,
-                    replacesId: 0);
+                    replacesId: 0, hidden: locked);
             }
         }
         catch (Exception)
@@ -285,8 +351,13 @@ public sealed class FreedesktopNotificationPublisher : IAsyncDisposable
         }
     }
 
-    private void OnActionInvoked(uint id, string key)
+    private async Task OnActionInvokedAsync(uint id, string key)
     {
+        if (await IsHiddenAsync())
+        {
+            return;
+        }
+
         uint callId;
         lock (_gate)
         {
@@ -313,8 +384,20 @@ public sealed class FreedesktopNotificationPublisher : IAsyncDisposable
         string body,
         string[] actions,
         bool sticky,
-        uint replacesId)
+        uint replacesId,
+        bool hidden = false)
     {
+        long generation;
+        lock (_gate)
+        {
+            if (!hidden && _screenSaverActive)
+            {
+                return 0;
+            }
+
+            generation = _lockGeneration;
+        }
+
         Dictionary<string, VariantValue> hints = new(StringComparer.Ordinal)
         {
             ["urgency"] = VariantValue.Byte(sticky ? (byte)2 : (byte)1),
@@ -353,10 +436,27 @@ public sealed class FreedesktopNotificationPublisher : IAsyncDisposable
             }
         }
 
-        return await _connection.CallMethodAsync(
+        uint id = await _connection.CallMethodAsync(
             request,
             static (Message message, object? _) => message.GetBodyReader().ReadUInt32(),
             null);
+        lock (_gate)
+        {
+            _previews.Remove(replacesId);
+            if (hidden || id == 0)
+            {
+                return id;
+            }
+
+            if (generation == _lockGeneration)
+            {
+                _previews.Add(id);
+                return id;
+            }
+        }
+
+        await CloseNotificationAsync(id);
+        return 0;
     }
 
     private async Task CloseNotificationAsync(uint id)

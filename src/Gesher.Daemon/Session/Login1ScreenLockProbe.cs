@@ -36,8 +36,11 @@ public sealed class Login1ScreenLockProbe : IScreenLockProbe
     {
         await connection.ConnectAsync();
         string path = await ResolveSessionPathAsync(connection);
-        return !await GetFlagAsync(connection, path, "Active")
-            || await GetFlagAsync(connection, path, "LockedHint")
+        string type = (await GetPropertyAsync(connection, path, "Type")).GetString();
+        return type is not ("wayland" or "x11")
+            || (await GetPropertyAsync(connection, path, "Remote")).GetBool()
+            || !(await GetPropertyAsync(connection, path, "Active")).GetBool()
+            || (await GetPropertyAsync(connection, path, "LockedHint")).GetBool()
             || path != await ResolveSessionPathAsync(connection);
     }
 
@@ -71,7 +74,7 @@ public sealed class Login1ScreenLockProbe : IScreenLockProbe
         return path;
     }
 
-    private static async Task<bool> GetFlagAsync(DBusConnection connection, string sessionPath, string property)
+    private static async Task<VariantValue> GetPropertyAsync(DBusConnection connection, string sessionPath, string property)
     {
         MessageBuffer request;
         {
@@ -99,7 +102,7 @@ public sealed class Login1ScreenLockProbe : IScreenLockProbe
             static (Message message, object? _) =>
             {
                 Reader reader = message.GetBodyReader();
-                return reader.ReadVariantValue().GetBool();
+                return reader.ReadVariantValue();
             },
             null);
     }
