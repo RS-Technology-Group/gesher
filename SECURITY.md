@@ -35,9 +35,15 @@ Out of scope: BlueZ/iOS bugs unrelated to Gesher, physical access to an unlocked
 | Phone registration (`deviceId`, display name) | `~/.config/gesher` / `~/.local/share/gesher` | Until Forget phone or file delete | App **Forget phone**, or remove those directories |
 | Enrollment recovery (ephemeral) | same data dir | Cleared after enroll/cancel/expire | Automatic |
 | Notification app catalog (ids → labels) | data dir | Until deleted | Delete catalog file or data dir |
-| Contacts, messages, notification bodies, call state | Session memory and temporary MAP/PBAP files | Temporary files may persist on disk after errors or interruption | Disconnect or restart to clear session memory. File removal is not guaranteed. |
+| Contacts, messages, notification bodies, call state | Session memory and private MAP/PBAP files on tmpfs | Temporary files are scoped to transfers | Disconnect to clear session memory. See cleanup limits below. |
 
 Nothing is uploaded. There is no telemetry, crash reporter, or phone-home network use by Gesher itself.
+
+## Transfer storage
+
+MAP and PBAP pass filenames to the separate BlueZ OBEX process. The daemon requires a private Linux runtime directory and checks that its `gesher-obex` subdirectory uses tmpfs and mode 0700. Transfer files are created exclusively with mode 0600. An unavailable or unsuitable directory blocks transfers. The daemon never falls back to the host temporary directory. BlueZ must be able to use the same path as the daemon despite the service's private temporary namespace.
+
+Closing the transfer handle requests deletion, including on cancellation. The supplied systemd user unit manages the runtime subdirectory and removes it on stop or restart. An unmanaged daemon crash can leave files until runtime cleanup. Swap, hibernation, desktop notification history and OS caches remain outside this guarantee. Other processes running as the same user can access these files.
 
 ## Trust boundary (session D-Bus)
 
@@ -49,7 +55,9 @@ Any process in the same user session can call `dev.gesher.Daemon` if it can talk
 | Commands | Request SMS, dial, answer, reject, enrollment confirmation or removal subject to daemon state and phone permissions. |
 | Broadcasts | Subscribe to message, notification, state and call signals without opening the GTK app. |
 
-Screen locking affects desktop previews. It does not revoke bus access or erase older notifications. When login1 cannot resolve the daemon PID to an active session, previews stay masked even on an unlocked desktop.
+The daemon checks login1 for a stable, active, local Wayland or X11 session. It masks new previews and omits banner actions on timeout or uncertainty. A systemd user service may lack a session for its PID, leaving previews masked even when unlocked. On GNOME screen activation Gesher asks the notification server to close outstanding previews. This does not revoke bus access or guarantee removal from desktop history.
+
+An isolated test with a second client confirmed that it can read the contact count and clear synthetic session data. Rejecting malformed calls does not authenticate a client.
 
 A same-user UID check alone cannot distinguish desktop clients. Directed signals would reduce passive exposure but leave method calls accessible. Requiring user confirmation through a trusted interaction for sensitive commands needs separate design and usability review. Neither protection is currently enforced.
 

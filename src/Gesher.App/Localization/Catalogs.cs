@@ -111,7 +111,7 @@ internal static class Catalogs
             ["enroll.confirm"] = "Confirm this iPhone",
             ["enroll.consent_body"] =
                 "Gesher can read contacts, messages, notifications, and calls from your iPhone while it is connected.\n\n" +
-                "Nothing is written to disk. Session data is cleared when you disconnect or quit.\n\n" +
+                "Registration and preferences are saved. Transfers use temporary files in memory. Other apps in your desktop session may access your data.\n\n" +
                 "On the iPhone, open Settings → Bluetooth → this computer and turn on:\n" +
                 "• Sync Contacts\n" +
                 "• Show Message Notifications\n" +
@@ -284,7 +284,7 @@ internal static class Catalogs
             ["enroll.confirm"] = "Confirme este iPhone",
             ["enroll.consent_body"] =
                 "O Gesher pode ler contatos, mensagens, notificações e chamadas do iPhone enquanto estiver conectado.\n\n" +
-                "Nada é gravado em disco. Os dados da sessão são limpos ao desconectar ou sair.\n\n" +
+                "O registro e as preferências são salvos. As transferências usam arquivos temporários em memória. Outros aplicativos da sessão podem acessar seus dados.\n\n" +
                 "No iPhone, abra Ajustes → Bluetooth → este computador e ative:\n" +
                 "• Sync Contacts\n" +
                 "• Show Message Notifications\n" +
