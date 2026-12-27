@@ -3,7 +3,7 @@ using Tmds.DBus.Protocol;
 
 namespace Gesher.Daemon.Session;
 
-public sealed class Login1ScreenLockProbe : IScreenLockProbe, IAsyncDisposable
+public sealed class Login1ScreenLockProbe : IScreenLockProbe
 {
     private const string Service = "org.freedesktop.login1";
     private const string ManagerPath = "/org/freedesktop/login1";
@@ -11,58 +11,42 @@ public sealed class Login1ScreenLockProbe : IScreenLockProbe, IAsyncDisposable
     private const string SessionInterface = "org.freedesktop.login1.Session";
     private const string PropertiesInterface = "org.freedesktop.DBus.Properties";
 
-    private readonly DBusConnection _connection;
-    private string? _sessionPath;
-    private bool _connected;
+    private readonly string _address;
 
-    public Login1ScreenLockProbe()
-    {
-        _connection = new DBusConnection(DBusAddress.System!);
-    }
+    public Login1ScreenLockProbe() : this(DBusAddress.System!) { }
+
+    internal Login1ScreenLockProbe(string address) => _address = address;
 
     public async Task<bool> IsLockedAsync(CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         try
         {
-            await EnsureConnectedAsync();
-            string sessionPath = await ResolveSessionPathAsync();
-            return await GetLockedHintAsync(sessionPath);
+            // A user service may outlive a login. Never reuse an old session hint.
+            using DBusConnection connection = new(_address);
+            return await QueryAsync(connection).WaitAsync(TimeSpan.FromSeconds(2), cancellationToken);
         }
-        catch (Exception)
+        catch (Exception) when (!cancellationToken.IsCancellationRequested)
         {
-            return false;
+            return true;
         }
     }
 
-    public ValueTask DisposeAsync()
+    private static async Task<bool> QueryAsync(DBusConnection connection)
     {
-        _connection.Dispose();
-        return ValueTask.CompletedTask;
+        await connection.ConnectAsync();
+        string path = await ResolveSessionPathAsync(connection);
+        return !await GetFlagAsync(connection, path, "Active")
+            || await GetFlagAsync(connection, path, "LockedHint")
+            || path != await ResolveSessionPathAsync(connection);
     }
 
-    private async Task EnsureConnectedAsync()
+    private static async Task<string> ResolveSessionPathAsync(DBusConnection connection)
     {
-        if (_connected)
-        {
-            return;
-        }
-
-        await _connection.ConnectAsync();
-        _connected = true;
-    }
-
-    private async Task<string> ResolveSessionPathAsync()
-    {
-        if (!string.IsNullOrEmpty(_sessionPath))
-        {
-            return _sessionPath;
-        }
-
         uint pid = (uint)Environment.ProcessId;
         MessageBuffer request;
         {
-            MessageWriter writer = _connection.GetMessageWriter();
+            MessageWriter writer = connection.GetMessageWriter();
             try
             {
                 writer.WriteMethodCallHeader(
@@ -80,19 +64,18 @@ public sealed class Login1ScreenLockProbe : IScreenLockProbe, IAsyncDisposable
             }
         }
 
-        string path = await _connection.CallMethodAsync(
+        string path = await connection.CallMethodAsync(
             request,
-            static (Message message, object? _) => message.GetBodyReader().ReadString(),
+            static (Message message, object? _) => message.GetBodyReader().ReadObjectPathAsString(),
             null);
-        _sessionPath = path;
         return path;
     }
 
-    private async Task<bool> GetLockedHintAsync(string sessionPath)
+    private static async Task<bool> GetFlagAsync(DBusConnection connection, string sessionPath, string property)
     {
         MessageBuffer request;
         {
-            MessageWriter writer = _connection.GetMessageWriter();
+            MessageWriter writer = connection.GetMessageWriter();
             try
             {
                 writer.WriteMethodCallHeader(
@@ -102,7 +85,7 @@ public sealed class Login1ScreenLockProbe : IScreenLockProbe, IAsyncDisposable
                     signature: "ss",
                     member: "Get");
                 writer.WriteString(SessionInterface);
-                writer.WriteString("LockedHint");
+                writer.WriteString(property);
                 request = writer.CreateMessage();
             }
             finally
@@ -111,7 +94,7 @@ public sealed class Login1ScreenLockProbe : IScreenLockProbe, IAsyncDisposable
             }
         }
 
-        return await _connection.CallMethodAsync(
+        return await connection.CallMethodAsync(
             request,
             static (Message message, object? _) =>
             {
@@ -125,5 +108,5 @@ public sealed class Login1ScreenLockProbe : IScreenLockProbe, IAsyncDisposable
 public sealed class NullScreenLockProbe : IScreenLockProbe
 {
     public Task<bool> IsLockedAsync(CancellationToken cancellationToken) =>
-        Task.FromResult(false);
+        Task.FromResult(true);
 }

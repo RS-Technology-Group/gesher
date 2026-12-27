@@ -18,4 +18,7 @@
     <ProjectReference Include="..\Gesher.Contracts\Gesher.Contracts.csproj" />
     <ProjectReference Include="..\Gesher.Bluetooth\Gesher.Bluetooth.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Gesher.Daemon.IntegrationTests" />
+  </ItemGroup>
 </Project>
