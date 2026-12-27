@@ -25,6 +25,7 @@ public sealed class FreedesktopNotificationPublisher : IAsyncDisposable
     private IDisposable? _actionSubscription;
     private IDisposable? _closedSubscription;
     private IDisposable? _screenSubscription;
+    private readonly Dictionary<uint, bool> _bannerCalls = [];
     private readonly HashSet<uint> _previews = [];
     private long _lockGeneration;
     private bool _screenSaverActive;
@@ -137,6 +138,7 @@ public sealed class FreedesktopNotificationPublisher : IAsyncDisposable
             },
             false, ObserverFlags.None, null);
 
+        _session.DesktopBannersChanged += OnBannersChanged;
         _notifications.NotificationAdded += OnNotificationAdded;
         _calls.CallChanged += OnCallChanged;
         _started = true;
@@ -146,6 +148,7 @@ public sealed class FreedesktopNotificationPublisher : IAsyncDisposable
     {
         if (_started)
         {
+            _session.DesktopBannersChanged -= OnBannersChanged;
             _notifications.NotificationAdded -= OnNotificationAdded;
             _calls.CallChanged -= OnCallChanged;
         }
@@ -157,9 +160,41 @@ public sealed class FreedesktopNotificationPublisher : IAsyncDisposable
         return ValueTask.CompletedTask;
     }
 
+    private bool BannersEnabled(bool call) =>
+        call ? _notifications.Apps.Banners.Calls : _notifications.Apps.Banners.Apps;
+
+    private void OnBannersChanged()
+    {
+        uint[] ids;
+        lock (_gate)
+        {
+            ids = _bannerCalls.Where(pair => !BannersEnabled(pair.Value)).Select(pair => pair.Key).ToArray();
+            foreach (uint id in ids)
+            {
+                _bannerCalls.Remove(id);
+                _previews.Remove(id);
+            }
+
+            if (!BannersEnabled(true))
+            {
+                _callNotificationId = 0;
+            }
+        }
+
+        if (!BannersEnabled(false))
+        {
+            _coalescer.Clear();
+        }
+
+        foreach (uint id in ids)
+        {
+            _ = CloseNotificationAsync(id);
+        }
+    }
+
     private void OnNotificationAdded(AncsNotification notification)
     {
-        if (IsCallNotification(notification))
+        if (!BannersEnabled(false) || IsCallNotification(notification))
         {
             return;
         }
@@ -169,7 +204,10 @@ public sealed class FreedesktopNotificationPublisher : IAsyncDisposable
 
     private void OnCallChanged(PhoneCall call)
     {
-        _ = HandleCallChangedAsync(call);
+        if (BannersEnabled(true))
+        {
+            _ = HandleCallChangedAsync(call);
+        }
     }
 
     private void OnScreenChanged(bool active)
@@ -200,6 +238,7 @@ public sealed class FreedesktopNotificationPublisher : IAsyncDisposable
     {
         lock (_gate)
         {
+            _bannerCalls.Remove(id);
             _previews.Remove(id);
             if (_callNotificationId == id)
             {
@@ -283,7 +322,7 @@ public sealed class FreedesktopNotificationPublisher : IAsyncDisposable
                     body,
                     locked ? [] : CallBannerCopy.Actions(CallPhase.Ringing),
                     sticky: true,
-                    replaces, hidden: locked);
+                    replaces, hidden: locked, call: true);
                 lock (_gate)
                 {
                     _callNotificationId = id;
@@ -310,7 +349,7 @@ public sealed class FreedesktopNotificationPublisher : IAsyncDisposable
                     body,
                     locked ? [] : CallBannerCopy.Actions(CallPhase.Active),
                     sticky: true,
-                    replaces, hidden: locked);
+                    replaces, hidden: locked, call: true);
                 lock (_gate)
                 {
                     _callNotificationId = id;
@@ -343,7 +382,7 @@ public sealed class FreedesktopNotificationPublisher : IAsyncDisposable
                     body,
                     locked ? [] : CallBannerCopy.Actions(CallPhase.Missed),
                     sticky: false,
-                    replacesId: 0, hidden: locked);
+                    replacesId: 0, hidden: locked, call: true);
             }
         }
         catch (Exception)
@@ -353,7 +392,7 @@ public sealed class FreedesktopNotificationPublisher : IAsyncDisposable
 
     private async Task OnActionInvokedAsync(uint id, string key)
     {
-        if (await IsHiddenAsync())
+        if (!BannersEnabled(true) || await IsHiddenAsync())
         {
             return;
         }
@@ -385,12 +424,13 @@ public sealed class FreedesktopNotificationPublisher : IAsyncDisposable
         string[] actions,
         bool sticky,
         uint replacesId,
-        bool hidden = false)
+        bool hidden = false,
+        bool call = false)
     {
         long generation;
         lock (_gate)
         {
-            if (!hidden && _screenSaverActive)
+            if (!BannersEnabled(call) || (!hidden && _screenSaverActive))
             {
                 return 0;
             }
@@ -443,14 +483,20 @@ public sealed class FreedesktopNotificationPublisher : IAsyncDisposable
         lock (_gate)
         {
             _previews.Remove(replacesId);
-            if (hidden || id == 0)
+            _bannerCalls.Remove(replacesId);
+            if (id == 0)
             {
-                return id;
+                return 0;
             }
 
-            if (generation == _lockGeneration)
+            if (BannersEnabled(call) && (hidden || generation == _lockGeneration))
             {
-                _previews.Add(id);
+                _bannerCalls[id] = call;
+                if (!hidden)
+                {
+                    _previews.Add(id);
+                }
+
                 return id;
             }
         }

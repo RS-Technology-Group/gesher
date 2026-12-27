@@ -11,6 +11,9 @@ public sealed class MainWindowController : IAsyncDisposable
     private readonly Adw.ApplicationWindow _window;
     private readonly Gtk.Stack _rootStack;
     private readonly Gtk.Image _statusIcon;
+    private readonly Adw.SwitchRow _appBanners = Adw.SwitchRow.New();
+    private readonly Adw.SwitchRow _callBanners = Adw.SwitchRow.New();
+    private (bool Apps, bool Calls) _savedBanners;
     private readonly Gtk.Label _statusTitle;
     private readonly Gtk.Label _statusConnection;
     private readonly Adw.ActionRow _statusContactsRow;
@@ -489,11 +492,21 @@ public sealed class MainWindowController : IAsyncDisposable
         aboutGroup.Add(aboutVersionRow);
         aboutGroup.Add(quitRow);
 
+        Adw.PreferencesGroup banners = Adw.PreferencesGroup.New();
+        banners.SetTitle(UiText.T("settings.banners"));
+        _appBanners.SetTitle(UiText.T("settings.app_banners"));
+        _appBanners.SetSubtitle(UiText.T("settings.app_banners_sub"));
+        _callBanners.SetTitle(UiText.T("settings.call_banners"));
+        _appBanners.Sensitive = _callBanners.Sensitive = false;
+        banners.Add(_appBanners);
+        banners.Add(_callBanners);
+
         Gtk.Box settingsBox = Gtk.Box.New(Gtk.Orientation.Vertical, 18);
         settingsBox.SetMarginTop(12);
         settingsBox.SetMarginBottom(24);
         settingsBox.SetMarginStart(12);
         settingsBox.SetMarginEnd(12);
+        settingsBox.Append(banners);
         settingsBox.Append(sessionGroup);
         settingsBox.Append(adapterGroup);
         settingsBox.Append(aboutGroup);
@@ -726,6 +739,7 @@ public sealed class MainWindowController : IAsyncDisposable
         try
         {
             await _client.StartWatchingAsync(cancellationToken);
+            _ = LoadBannersAsync(cancellationToken);
             SessionStateDto state = await _client.GetStateAsync(cancellationToken);
             CallStateDto call = await _client.GetCallStateAsync(cancellationToken);
             IReadOnlyList<NotificationDto> notifications =
@@ -1872,6 +1886,56 @@ public sealed class MainWindowController : IAsyncDisposable
         }
         catch (Exception)
         {
+        }
+    }
+
+    private async Task LoadBannersAsync(CancellationToken token)
+    {
+        try
+        {
+            _savedBanners = await _client.GetDesktopBannersAsync(token);
+            _appBanners.Active = _savedBanners.Apps;
+            _callBanners.Active = _savedBanners.Calls;
+            _appBanners.OnNotify += OnBannerNotify;
+            _callBanners.OnNotify += OnBannerNotify;
+            _appBanners.Sensitive = _callBanners.Sensitive = true;
+        }
+        catch (Exception)
+        {
+            _appBanners.SetSubtitle(UiText.T("settings.banners_error"));
+        }
+    }
+
+    private void OnBannerNotify(GObject.Object sender, GObject.Object.NotifySignalArgs args)
+    {
+        if (args.Pspec?.GetName() == "active" && _appBanners.Sensitive && _callBanners.Sensitive)
+        {
+            _ = SaveBannersAsync();
+        }
+    }
+
+    private async Task SaveBannersAsync()
+    {
+        _appBanners.Sensitive = _callBanners.Sensitive = false;
+        try
+        {
+            var next = (_appBanners.Active, _callBanners.Active);
+            if (!await _client.SetDesktopBannersAsync(next.Item1, next.Item2, CancellationToken.None))
+            {
+                throw new InvalidOperationException();
+            }
+
+            _savedBanners = next;
+        }
+        catch (Exception)
+        {
+            _appBanners.Active = _savedBanners.Apps;
+            _callBanners.Active = _savedBanners.Calls;
+            ShowSimpleDialog(UiText.T("settings.banners"), UiText.T("settings.banners_error"));
+        }
+        finally
+        {
+            _appBanners.Sensitive = _callBanners.Sensitive = true;
         }
     }
 

@@ -144,6 +144,11 @@ internal static class Catalogs
             ["a11y.contacts_search"] = "Find contacts",
             ["a11y.tab_settings"] = "Settings",
             ["settings.title"] = "Settings",
+            ["settings.banners"] = "Desktop banners",
+            ["settings.app_banners"] = "Messages and apps",
+            ["settings.app_banners_sub"] = "Notifications still appear in Gesher when off.",
+            ["settings.call_banners"] = "Calls",
+            ["settings.banners_error"] = "Desktop banner settings are unavailable.",
             ["settings.blocked_group"] = "Blocked notification apps",
             ["settings.blocked_desc"] =
                 "Blocked apps still notify on the iPhone; Gesher ignores their alerts.",
@@ -317,6 +322,11 @@ internal static class Catalogs
             ["a11y.contacts_search"] = "Buscar contatos",
             ["a11y.tab_settings"] = "Configurações",
             ["settings.title"] = "Configurações",
+            ["settings.banners"] = "Banners da área de trabalho",
+            ["settings.app_banners"] = "Mensagens e aplicativos",
+            ["settings.app_banners_sub"] = "Mesmo com os banners desativados, as notificações aparecem no Gesher.",
+            ["settings.call_banners"] = "Ligações",
+            ["settings.banners_error"] = "As configurações de banners estão indisponíveis.",
             ["settings.blocked_group"] = "Apps de notificação bloqueados",
             ["settings.blocked_desc"] =
                 "Apps bloqueados ainda notificam no iPhone; o Gesher ignora esses alertas.",

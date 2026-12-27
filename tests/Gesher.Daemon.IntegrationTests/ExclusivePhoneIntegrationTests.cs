@@ -138,6 +138,45 @@ public sealed class ExclusivePhoneIntegrationTests
     }
 
     [Fact]
+    public async Task DesktopBanners_PersistIndependentlyAndLeaveInAppEventsIntact()
+    {
+        DirectoryInfo root = Directory.CreateTempSubdirectory();
+        try
+        {
+            string path = Path.Combine(root.FullName, "catalog.json");
+            await using IntegrationFixture fixture = await IntegrationFixture.CreateAsync(catalogPath: path);
+            SessionController session = fixture.Controller;
+            using DBusConnection desktop = new(fixture.Daemon.Address);
+            await desktop.ConnectAsync();
+            FakeDesktop notifications = new();
+            desktop.AddMethodHandler(notifications);
+            await desktop.RequestNameAsync("org.freedesktop.Notifications", RequestNameOptions.Default);
+            await using Gesher.Daemon.Notifications.FreedesktopNotificationPublisher publisher = new(
+                session.Notifications, session.Calls, session, new FixedScreenLockProbe(false), fixture.Daemon.Address);
+            await publisher.StartAsync(CancellationToken.None);
+            using CancellationTokenSource timeout = new(TimeSpan.FromSeconds(8));
+
+            await session.SetDesktopBannersAsync(new(true, false), timeout.Token);
+            AppCatalog restored = new();
+            await new FileAppCatalogStore(path).LoadIntoAsync(restored, timeout.Token);
+            Assert.Equal(new DesktopBanners(true, false), restored.Banners);
+            session.Calls.NotifyIncoming("Caller");
+            Assert.False(notifications.Bodies.Reader.TryRead(out _));
+            Assert.True(session.Notifications.TryAdd(new(1, 0, "test.app", "Test", "Visible", DateTimeOffset.UtcNow)));
+            Assert.Contains("Visible", (await notifications.Bodies.Reader.ReadAsync(timeout.Token)).Body);
+            await session.SetDesktopBannersAsync(new(false, false), timeout.Token);
+            Assert.Equal(123u, await notifications.Closed.Task.WaitAsync(timeout.Token));
+            Assert.True(session.Notifications.TryAdd(new(2, 0, "test.app", "Test", "Silent", DateTimeOffset.UtcNow)));
+            Assert.Equal(2, session.NotificationCount);
+            Assert.False(notifications.Bodies.Reader.TryRead(out _));
+        }
+        finally
+        {
+            root.Delete(recursive: true);
+        }
+    }
+
+    [Fact]
     public async Task ScreenActivation_ClosesExistingPreviewAndMasksNextOne()
     {
         await using IntegrationFixture fixture = await IntegrationFixture.CreateAsync();
@@ -152,6 +191,12 @@ public sealed class ExclusivePhoneIntegrationTests
             session.Notifications, session.Calls, session, new FixedScreenLockProbe(false), fixture.Daemon.Address);
         await publisher.StartAsync(CancellationToken.None);
         using CancellationTokenSource timeout = new(TimeSpan.FromSeconds(8));
+        Assert.False(session.Notifications.Apps.Banners.Apps);
+        Assert.True(session.Notifications.Apps.Banners.Calls);
+        Assert.True(session.Notifications.TryAdd(new(10, 0, "test.app", "Title", "Silent", DateTimeOffset.UtcNow)));
+        Assert.Equal(1, session.NotificationCount);
+        Assert.False(notifications.Bodies.Reader.TryRead(out _));
+        session.Notifications.Apps.Banners = new(true, true);
         Assert.True(session.Notifications.TryAdd(new(11, 0, "test.app", "Title", "Synthetic", DateTimeOffset.UtcNow)));
         Assert.Contains("Synthetic", (await notifications.Bodies.Reader.ReadAsync(timeout.Token)).Body);
         FakeDesktop.Lock(desktop);
@@ -211,7 +256,7 @@ public sealed class ExclusivePhoneIntegrationTests
 
         public BluezDeviceEventWatcher Watcher { get; }
 
-        public static async Task<IntegrationFixture> CreateAsync()
+        public static async Task<IntegrationFixture> CreateAsync(string? catalogPath = null)
         {
             PrivateDBusDaemon daemon = await PrivateDBusDaemon.StartAsync(CancellationToken.None);
             FakeBluezService bluez = new(daemon.Address);
@@ -268,7 +313,7 @@ public sealed class ExclusivePhoneIntegrationTests
                 new NullAncsClient(),
                 new NullCallAudioRouter(),
                 clock,
-                new FileAppCatalogStore(Path.Combine(Path.GetTempPath(), "gesher-apps-test.json")),
+                new FileAppCatalogStore(catalogPath ?? Path.Combine(Path.GetTempPath(), "gesher-apps-test.json")),
                 new NullBondManager());
             DeviceEventQueue queue = new();
             DeviceEventProcessor processor = new(registry, enrollment, controller);

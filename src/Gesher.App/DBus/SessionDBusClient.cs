@@ -386,6 +386,41 @@ public sealed class SessionDBusClient : IAsyncDisposable
             null);
     }
 
+    public async Task<(bool Apps, bool Calls)> GetDesktopBannersAsync(CancellationToken token)
+    {
+        await ConnectAsync(token);
+        MessageBuffer request;
+        {
+            using MessageWriter writer = _connection.GetMessageWriter();
+            writer.WriteMethodCallHeader(destination: SessionDBusNames.Service, path: SessionDBusNames.Path,
+                @interface: SessionDBusNames.Interface, member: "GetDesktopBanners");
+            request = writer.CreateMessage();
+        }
+
+        return await _connection.CallMethodAsync(request, static (Message message, object? _) =>
+        {
+            Reader reader = message.GetBodyReader();
+            return (reader.ReadBool(), reader.ReadBool());
+        }, null);
+    }
+
+    public async Task<bool> SetDesktopBannersAsync(bool apps, bool calls, CancellationToken token)
+    {
+        await ConnectAsync(token);
+        MessageBuffer request;
+        {
+            using MessageWriter writer = _connection.GetMessageWriter();
+            writer.WriteMethodCallHeader(destination: SessionDBusNames.Service, path: SessionDBusNames.Path,
+                @interface: SessionDBusNames.Interface, member: "SetDesktopBanners", signature: "bb");
+            writer.WriteBool(apps);
+            writer.WriteBool(calls);
+            request = writer.CreateMessage();
+        }
+
+        return await _connection.CallMethodAsync(request,
+            static (Message message, object? _) => message.GetBodyReader().ReadBool(), null);
+    }
+
     public async Task<bool> ClearMemoryAsync(CancellationToken cancellationToken) =>
         await CallBoolAsync("ClearMemory", cancellationToken);
 
