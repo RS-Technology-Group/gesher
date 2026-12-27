@@ -17,15 +17,21 @@ jobs:
       actions: read
     steps:
       - uses: actions/checkout@v4
-      - uses: github/codeql-action/init@v3
+      - uses: github/codeql-action/init@v4
         with:
           languages: csharp
           build-mode: manual
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: "10.0.x"
+      - run: dotnet restore Gesher.slnx --locked-mode
       - name: Build
-        run: dotnet build Gesher.slnx --configuration Release
-      - uses: github/codeql-action/analyze@v3
+        run: dotnet build Gesher.slnx --configuration Release --no-restore
+      - uses: github/codeql-action/analyze@v4
         with:
+          upload: ${{ github.event.repository.private && 'never' || 'always' }}
+          output: sarif
           category: "/language:csharp"
+      - name: Check local analysis
+        run: |
+          jq -es 'map(.runs[]) | length > 0 and all(.results == [])' sarif/*.sarif

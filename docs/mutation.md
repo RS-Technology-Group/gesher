@@ -32,7 +32,7 @@ HTML report: `StrykerOutput/**/reports/mutation-report.html`.
 
 Per-file (tested mutants): `BMessageParser` **81.44%**, `AncsEventParser` **80.30%**, `VCardParser` **75.32%**, `EnrollmentMachine` 82.26%, `ExclusivePhoneRegistry` / `AncsCommands` 100%.
 
-Next: optional VCard survivors; raise `break` toward 80 when Rodrigo confirms release gate.
+Next: optional VCard survivors; raise `break` toward 80 when the maintainer confirms release gate.
 
 ## CI
 

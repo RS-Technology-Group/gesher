@@ -8,7 +8,7 @@ obj/
 TestResults/
 StrykerOutput/
 artifacts/
-StrykerOutput/
+/tests/Gesher.Core.Tests/coverage/gate-*.json
 *.nupkg
 *.log
 /tmp/
