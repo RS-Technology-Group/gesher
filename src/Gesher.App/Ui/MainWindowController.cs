@@ -899,6 +899,7 @@ public sealed class MainWindowController : IAsyncDisposable
         }
 
         _autostartSwitch.Row.SetSubtitle(string.Empty);
+        _backgroundSwitch.Available = enabled;
     }
 
     private async Task LoadAutostartAsync()
@@ -909,11 +910,13 @@ public sealed class MainWindowController : IAsyncDisposable
             _autostartSwitch.Row.SetSubtitle(
                 state == AutostartState.DaemonOnly ? UiText.T("settings.autostart_daemon") : string.Empty);
             _autostartSwitch.Load(state == AutostartState.On);
+            _backgroundSwitch.Available = state == AutostartState.On;
         }
         catch (Exception)
         {
             _autostartSwitch.Row.SetSubtitle(UiText.T("settings.autostart_missing"));
-            _autostartSwitch.Row.Sensitive = false;
+            _autostartSwitch.Disable();
+            _backgroundSwitch.Available = false;
         }
     }
 
@@ -926,7 +929,7 @@ public sealed class MainWindowController : IAsyncDisposable
         }
         catch (Exception)
         {
-            _reconnectSwitch.Row.Sensitive = false;
+            _reconnectSwitch.Disable();
         }
     }
 

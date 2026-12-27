@@ -7,6 +7,9 @@ internal sealed class SettingSwitch
     private readonly Action _onError;
     private bool _saved;
     private bool _updating;
+    private bool _loaded;
+    private bool _busy;
+    private bool _available = true;
 
     public SettingSwitch(string title, string? subtitle, Func<bool, Task> apply, Action onError)
     {
@@ -30,12 +33,31 @@ internal sealed class SettingSwitch
 
     public Adw.SwitchRow Row { get; } = Adw.SwitchRow.New();
 
+    /// <summary>False while another setting makes this one irrelevant. Keeps the saved value.</summary>
+    public bool Available
+    {
+        set
+        {
+            _available = value;
+            Refresh();
+        }
+    }
+
     public void Load(bool value)
     {
         _saved = value;
+        _loaded = true;
         Show(value);
-        Row.Sensitive = true;
+        Refresh();
     }
+
+    public void Disable()
+    {
+        _loaded = false;
+        Refresh();
+    }
+
+    private void Refresh() => Row.Sensitive = _loaded && _available && !_busy;
 
     private void Show(bool value)
     {
@@ -46,7 +68,8 @@ internal sealed class SettingSwitch
 
     private async Task ApplyAsync(bool value)
     {
-        Row.Sensitive = false;
+        _busy = true;
+        Refresh();
         try
         {
             await _apply(value);
@@ -59,7 +82,8 @@ internal sealed class SettingSwitch
         }
         finally
         {
-            Row.Sensitive = true;
+            _busy = false;
+            Refresh();
         }
     }
 }
