@@ -72,7 +72,7 @@ public sealed class BluezPhonebookClient : IPhonebookClient
             (ObjectPath transferPath, Dictionary<string, VariantValue> properties) =
                 await ObexClient.PullAllAsync(session.Connection, sessionPath, tempFile, filters);
 
-            string filename = ReadFilename(properties, tempFile);
+            TransferInput.ValidateFilename(properties, tempFile);
             await ObexClient.WaitTransferCompleteAsync(
                 session.Connection,
                 transferPath,
@@ -80,12 +80,7 @@ public sealed class BluezPhonebookClient : IPhonebookClient
                 ObexClient.ReadTransferStatus(properties),
                 cancellationToken);
 
-            if (!string.Equals(filename, tempFile, StringComparison.Ordinal))
-            {
-                tempFile = filename;
-            }
-
-            string content = await ReadEphemeralAsync(tempFile, cancellationToken);
+            string content = await TransferInput.ReadAsync(tempFile, VCardParser.MaxInputBytes, cancellationToken);
             return VCardParser.Parse(content);
         }
         finally
@@ -99,36 +94,6 @@ public sealed class BluezPhonebookClient : IPhonebookClient
             {
             }
         }
-    }
-
-    private static string ReadFilename(Dictionary<string, VariantValue> properties, string fallback)
-    {
-        if (properties.TryGetValue("Filename", out VariantValue filename))
-        {
-            string value = filename.GetString();
-            if (!string.IsNullOrWhiteSpace(value))
-            {
-                return value;
-            }
-        }
-
-        return fallback;
-    }
-
-    private static async Task<string> ReadEphemeralAsync(string path, CancellationToken cancellationToken)
-    {
-        FileInfo info = new(path);
-        if (!info.Exists)
-        {
-            throw new InvalidOperationException("OBEX transfer file missing.");
-        }
-
-        if (info.Length > VCardParser.MaxInputBytes)
-        {
-            throw new InvalidOperationException("OBEX transfer exceeds size limit.");
-        }
-
-        return await File.ReadAllTextAsync(path, cancellationToken);
     }
 
     private static void TryDelete(string? path)

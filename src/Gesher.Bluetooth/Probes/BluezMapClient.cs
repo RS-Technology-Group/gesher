@@ -296,21 +296,14 @@ public sealed class BluezMapClient : IMessageClient, IAsyncDisposable
             {
                 (ObjectPath transfer, Dictionary<string, VariantValue> transferProps) =
                     await ObexClient.GetMessageAsync(connection, path, tempFile, attachment: false);
-                if (transferProps.TryGetValue("Filename", out VariantValue fileProp))
-                {
-                    string filename = fileProp.GetString();
-                    if (!string.IsNullOrWhiteSpace(filename))
-                    {
-                        tempFile = filename;
-                    }
-                }
+                TransferInput.ValidateFilename(transferProps, tempFile);
 
                 await ObexClient.WaitTransferCompleteAsync(
                     connection,
                     transfer,
                     TimeSpan.FromSeconds(60),
                     cancellationToken);
-                string content = await File.ReadAllTextAsync(tempFile, cancellationToken);
+                string content = await TransferInput.ReadAsync(tempFile, BMessageParser.MaxInputBytes, cancellationToken);
                 IncomingMessage? message = BMessageParser.TryParse(deviceId, handle, content, now);
                 if (message is not null)
                 {
