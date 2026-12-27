@@ -43,6 +43,8 @@ systemctl --user daemon-reload
 systemctl --user enable --now gesher.service
 ```
 
+Tested combinations: [docs/compatibility.md](docs/compatibility.md).
+
 Then launch **Gesher** from the app menu (or `/usr/lib/gesher/Gesher.App`). Close the window to keep it in the tray.
 
 The checksum detects a damaged download. It does not prove who built the package. The current 0.1.0 release is not signed. [SECURITY.md](SECURITY.md#verifying-releases) explains how to verify signed releases.
