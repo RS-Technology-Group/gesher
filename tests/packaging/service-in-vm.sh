@@ -20,6 +20,31 @@ sudo systemctl start bluetooth
 sleep 2
 bluetoothctl show | grep -q 'Powered: yes'
 
+echo "== Package configuration replaces an outdated loaded profile"
+sudo apparmor_parser --replace --skip-cache <<'OLD'
+#include <tunables/global>
+profile gesher.daemon /usr/lib/gesher/Gesher.Daemon flags=(attach_disconnected,complain) {
+  #include <abstractions/base>
+}
+OLD
+since="$(date +%s)"
+systemctl --user restart gesher.service
+sleep 4
+journalctl --user -u gesher.service --since "@${since}" --no-pager -o cat | grep -q 'AppArmor policy prevents'
+sudo dpkg-reconfigure gesher
+systemctl --user reset-failed gesher.service
+systemctl --user restart gesher.service
+sleep 4
+test "$(systemctl --user show gesher.service -p NRestarts --value)" = 0
+call GetState > /dev/null
+
+echo "== An empty state file does not stop the daemon"
+systemctl --user stop gesher.service
+: > ~/.config/gesher/notification-apps.json
+systemctl --user start gesher.service
+sleep 4
+call GetState > /dev/null
+
 echo "== First start with an empty home"
 systemctl --user stop gesher.service
 rm -rf ~/.config/gesher

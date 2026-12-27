@@ -1,4 +1,3 @@
-using System.Text.Json;
 using Gesher.Application.Ports;
 using Gesher.Core.Devices;
 
@@ -7,7 +6,6 @@ namespace Gesher.Application.Persistence;
 public sealed class FilePhoneRegistrationStore : IPhoneRegistrationStore
 {
     private readonly string _filePath;
-    private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = false };
 
     public FilePhoneRegistrationStore(string filePath)
     {
@@ -17,13 +15,7 @@ public sealed class FilePhoneRegistrationStore : IPhoneRegistrationStore
 
     public async Task<PhoneRegistration?> LoadAsync(CancellationToken cancellationToken)
     {
-        if (!File.Exists(_filePath))
-        {
-            return null;
-        }
-
-        await using FileStream stream = File.OpenRead(_filePath);
-        StoredRegistration? stored = await JsonSerializer.DeserializeAsync<StoredRegistration>(stream, JsonOptions, cancellationToken);
+        StoredRegistration? stored = await JsonStateFile.LoadAsync<StoredRegistration>(_filePath, cancellationToken);
         if (stored is null || string.IsNullOrWhiteSpace(stored.DeviceIdHash) || string.IsNullOrWhiteSpace(stored.DisplayName))
         {
             return null;
@@ -35,24 +27,13 @@ public sealed class FilePhoneRegistrationStore : IPhoneRegistrationStore
     public async Task SaveAsync(PhoneRegistration registration, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(registration);
-        string? directory = Path.GetDirectoryName(_filePath);
-        if (!string.IsNullOrWhiteSpace(directory))
-        {
-            Directory.CreateDirectory(directory);
-        }
-
         StoredRegistration stored = new()
         {
             DeviceIdHash = registration.DeviceId.Value,
             DisplayName = registration.DisplayName
         };
 
-        await using FileStream stream = File.Open(_filePath, FileMode.Create, FileAccess.Write, FileShare.None);
-        await JsonSerializer.SerializeAsync(stream, stored, JsonOptions, cancellationToken);
-        if (OperatingSystem.IsLinux())
-        {
-            File.SetUnixFileMode(_filePath, UnixFileMode.UserRead | UnixFileMode.UserWrite);
-        }
+        await JsonStateFile.SaveAsync(_filePath, stored, cancellationToken);
     }
 
     public Task ClearAsync(CancellationToken cancellationToken)
