@@ -33,6 +33,8 @@ public sealed class SessionController
     private readonly IPostPairWarmup _postPairWarmup;
     private readonly IBondManager _bonds;
     private readonly IUserSuspendStore _suspendStore;
+    private readonly AutoReconnector? _autoReconnect;
+    private CancellationTokenSource? _manualReconnectCts;
     private readonly object _hydrateGate = new();
     private CancellationTokenSource? _hydrateCts;
     private Task? _hydrateTask;
@@ -56,7 +58,8 @@ public sealed class SessionController
         FileAppCatalogStore appCatalogStore,
         IBondManager bonds,
         IUserSuspendStore? suspendStore = null,
-        IPostPairWarmup? postPairWarmup = null)
+        IPostPairWarmup? postPairWarmup = null,
+        AutoReconnector? autoReconnect = null)
     {
         _enrollment = enrollment ?? throw new ArgumentNullException(nameof(enrollment));
         _sessionState = sessionState ?? throw new ArgumentNullException(nameof(sessionState));
@@ -74,6 +77,7 @@ public sealed class SessionController
         _bonds = bonds ?? throw new ArgumentNullException(nameof(bonds));
         _suspendStore = suspendStore ?? NullUserSuspendStore.Instance;
         _postPairWarmup = postPairWarmup ?? NullPostPairWarmup.Instance;
+        _autoReconnect = autoReconnect;
     }
 
     public async Task RestoreUserSuspendAsync(CancellationToken cancellationToken)
@@ -188,6 +192,7 @@ public sealed class SessionController
 
     public async Task<bool> ForgetPhoneAsync(CancellationToken cancellationToken)
     {
+        await CancelReconnectAsync();
         await ClearSessionMemoryAsync(cancellationToken);
         await _suspendStore.SetSuspendedAsync(false, cancellationToken);
         return await _enrollment.ForgetPhoneAsync(cancellationToken);
@@ -211,6 +216,7 @@ public sealed class SessionController
         }
 
         _sessionState.SuspendByUser();
+        await CancelReconnectAsync();
         await _suspendStore.SetSuspendedAsync(true, cancellationToken);
         try
         {
@@ -250,6 +256,10 @@ public sealed class SessionController
             return false;
         }
 
+        await CancelReconnectAsync();
+        using CancellationTokenSource attempt =
+            CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        Interlocked.Exchange(ref _manualReconnectCts, attempt);
         await _suspendStore.SetSuspendedAsync(false, cancellationToken);
         _sessionState.ResumeByUser();
         try
@@ -262,14 +272,66 @@ public sealed class SessionController
 
         try
         {
-            await _bonds.SoftReconnectAsync(registration.DeviceId, cancellationToken);
+            await _bonds.SoftReconnectAsync(registration.DeviceId, attempt.Token);
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            return false;
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
         }
+        finally
+        {
+            Interlocked.CompareExchange(ref _manualReconnectCts, null, attempt);
+        }
 
         await SyncRegisteredConnectionAsync(cancellationToken);
         return _sessionState.PhoneConnected;
+    }
+
+    public bool AutoReconnectEnabled => _autoReconnect?.Enabled ?? false;
+
+    public async Task<bool> SetAutoReconnectAsync(bool enabled, CancellationToken cancellationToken)
+    {
+        if (_autoReconnect is null)
+        {
+            return false;
+        }
+
+        await _autoReconnect.SetEnabledAsync(enabled, cancellationToken);
+        return true;
+    }
+
+    /// <summary>Pauses when the user quits the app and resumes when it opens again.</summary>
+    public async Task SetReconnectPausedAsync(bool paused)
+    {
+        if (paused)
+        {
+            CancelManualReconnect();
+        }
+
+        if (_autoReconnect is not null)
+        {
+            await _autoReconnect.SetPausedAsync(paused);
+        }
+    }
+
+    private Task CancelReconnectAsync()
+    {
+        CancelManualReconnect();
+        return _autoReconnect?.CancelAsync() ?? Task.CompletedTask;
+    }
+
+    private void CancelManualReconnect()
+    {
+        try
+        {
+            Interlocked.Exchange(ref _manualReconnectCts, null)?.Cancel();
+        }
+        catch (ObjectDisposedException)
+        {
+        }
     }
 
     public void ClearMemory()

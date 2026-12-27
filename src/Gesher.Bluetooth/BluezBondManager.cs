@@ -133,24 +133,11 @@ public sealed class BluezBondManager : IBondManager
             _ = await TryCallAsync(devicePath, BluezProperties.DeviceInterface, "Disconnect");
             _ = await WaitConnectedAsync(devicePath, expected: false, TimeSpan.FromSeconds(12), cancellationToken);
             await Task.Delay(TimeSpan.FromSeconds(6), cancellationToken);
-            try
-            {
-                await BluezProperties.SetStringAsync(
-                    _connection.Connection,
-                    devicePath,
-                    BluezProperties.DeviceInterface,
-                    "PreferredBearer",
-                    "bredr");
-            }
-            catch (DBusExceptionBase)
-            {
-            }
-
+            await PreferClassicBearerAsync(devicePath);
             for (int attempt = 0; attempt < 10; attempt++)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                _ = await TryCallAsync(devicePath, BluezProperties.DeviceInterface, "Connect");
-                if (await WaitConnectedAsync(devicePath, expected: true, TimeSpan.FromSeconds(10), cancellationToken))
+                if (await ConnectOnceAsync(devicePath, cancellationToken))
                 {
                     await Task.Delay(TimeSpan.FromSeconds(4), cancellationToken);
                     return;
@@ -158,6 +145,31 @@ public sealed class BluezBondManager : IBondManager
 
                 await Task.Delay(TimeSpan.FromSeconds(2), cancellationToken);
             }
+        }
+        finally
+        {
+            _softReconnectGate.Release();
+        }
+    }
+
+    public async Task ConnectLinkAsync(DeviceId deviceId, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(deviceId);
+        if (!await _softReconnectGate.WaitAsync(0, cancellationToken))
+        {
+            return;
+        }
+
+        try
+        {
+            string? devicePath = await FindDevicePathAsync(deviceId);
+            if (devicePath is null)
+            {
+                return;
+            }
+
+            await PreferClassicBearerAsync(devicePath);
+            _ = await ConnectOnceAsync(devicePath, cancellationToken);
         }
         finally
         {
@@ -178,6 +190,44 @@ public sealed class BluezBondManager : IBondManager
 
         _ = await TryCallAsync(devicePath, BluezProperties.DeviceInterface, "Disconnect");
         _ = await WaitConnectedAsync(devicePath, expected: false, TimeSpan.FromSeconds(12), cancellationToken);
+    }
+
+    private async Task PreferClassicBearerAsync(string devicePath)
+    {
+        try
+        {
+            await BluezProperties.SetStringAsync(
+                _connection.Connection,
+                devicePath,
+                BluezProperties.DeviceInterface,
+                "PreferredBearer",
+                "bredr");
+        }
+        catch (DBusExceptionBase)
+        {
+        }
+    }
+
+    private async Task<bool> ConnectOnceAsync(string devicePath, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        try
+        {
+            _ = await TryCallAsync(devicePath, BluezProperties.DeviceInterface, "Connect")
+                .WaitAsync(cancellationToken);
+            return await WaitConnectedAsync(
+                devicePath, expected: true, TimeSpan.FromSeconds(10), cancellationToken);
+        }
+        catch (OperationCanceledException)
+        {
+            // BlueZ keeps a pending Connect alive until Disconnect. Keep a link that is already up.
+            if (!await WaitConnectedAsync(devicePath, expected: true, TimeSpan.FromMilliseconds(1), CancellationToken.None))
+            {
+                _ = await TryCallAsync(devicePath, BluezProperties.DeviceInterface, "Disconnect");
+            }
+
+            throw;
+        }
     }
 
     private async Task<bool> WaitConnectedAsync(

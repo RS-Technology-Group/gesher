@@ -19,6 +19,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Compile Include="..\Gesher.Daemon.IntegrationTests\FakeBluez\PrivateDBusDaemon.cs" Link="Tray\PrivateDBusDaemon.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\..\src\Gesher.App\Gesher.App.csproj" />
     <ProjectReference Include="..\..\src\Gesher.Contracts\Gesher.Contracts.csproj" />
   </ItemGroup>

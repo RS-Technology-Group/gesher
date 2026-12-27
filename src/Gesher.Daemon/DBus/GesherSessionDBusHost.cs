@@ -111,6 +111,17 @@ public sealed class GesherSessionDBusHost : IPathMethodHandler, IAsyncDisposable
             <arg direction="in" type="b" name="calls"/>
             <arg direction="out" type="b" name="accepted"/>
           </method>
+          <method name="GetAutoReconnect">
+            <arg direction="out" type="b" name="enabled"/>
+          </method>
+          <method name="SetAutoReconnect">
+            <arg direction="in" type="b" name="enabled"/>
+            <arg direction="out" type="b" name="accepted"/>
+          </method>
+          <method name="SetReconnectPaused">
+            <arg direction="in" type="b" name="paused"/>
+            <arg direction="out" type="b" name="accepted"/>
+          </method>
           <method name="GetNotificationApps">
             <arg direction="out" type="a(ssb)" name="apps"/>
           </method>
@@ -269,12 +280,14 @@ public sealed class GesherSessionDBusHost : IPathMethodHandler, IAsyncDisposable
             "DismissNotification" => signature == "u",
             "MarkConversationRead" => signature == "as",
             "SetDesktopBanners" => signature == "bb",
+            "SetAutoReconnect" or "SetReconnectPaused" => signature == "b",
             "SetNotificationAppBlocked" => signature == "sb",
             "GetState" or "RequestConnect" or "AcceptConsent" or "CancelEnrollment"
                 or "ConfirmDevice" or "RejectDevice" or "Disconnect" or "Reconnect"
                 or "ForgetPhone" or "RefreshAuthorization" or "GetContactCount"
                 or "GetContacts" or "GetMessageCount" or "ClearMemory" or "GetCallState"
                 or "GetNotifications" or "GetMessages" or "GetNotificationApps" or "GetDesktopBanners"
+                or "GetAutoReconnect"
                 or "AnswerCall" or "RejectCall" => signature.Length == 0,
             _ => false
         };
@@ -414,6 +427,21 @@ public sealed class GesherSessionDBusHost : IPathMethodHandler, IAsyncDisposable
                         ReplyBool(context, true);
                         break;
                     }
+                    case "GetAutoReconnect":
+                        ReplyBool(context, _controller.AutoReconnectEnabled);
+                        break;
+                    case "SetAutoReconnect":
+                    {
+                        bool enabled = context.Request.GetBodyReader().ReadBool();
+                        ReplyBool(
+                            context,
+                            await _controller.SetAutoReconnectAsync(enabled, context.RequestAborted));
+                        break;
+                    }
+                    case "SetReconnectPaused":
+                        await _controller.SetReconnectPausedAsync(context.Request.GetBodyReader().ReadBool());
+                        ReplyBool(context, true);
+                        break;
                     case "GetNotificationApps":
                         ReplyNotificationApps(context, _controller.ListNotificationApps());
                         break;

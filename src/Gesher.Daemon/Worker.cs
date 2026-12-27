@@ -11,6 +11,7 @@ public sealed class Worker : BackgroundService
     private readonly DeviceEventProcessor _processor;
     private readonly EnrollmentService _enrollment;
     private readonly SessionController _session;
+    private readonly AutoReconnector _autoReconnect;
     private int _healthTicks;
 
     public Worker(
@@ -18,13 +19,15 @@ public sealed class Worker : BackgroundService
         DeviceEventQueue queue,
         DeviceEventProcessor processor,
         EnrollmentService enrollment,
-        SessionController session)
+        SessionController session,
+        AutoReconnector autoReconnect)
     {
         _logger = logger;
         _queue = queue;
         _processor = processor;
         _enrollment = enrollment;
         _session = session;
+        _autoReconnect = autoReconnect;
     }
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -34,6 +37,7 @@ public sealed class Worker : BackgroundService
         {
             try
             {
+                _autoReconnect.Tick();
                 DeviceEvent? deviceEvent = await TryDequeueForOneSecondAsync(stoppingToken);
                 if (deviceEvent is not null)
                 {
@@ -58,6 +62,8 @@ public sealed class Worker : BackgroundService
                 _logger.LogError("Failed to process device event ({ErrorType})", ex.GetType().Name);
             }
         }
+
+        await _autoReconnect.SetPausedAsync(true);
     }
 
     private async Task<DeviceEvent?> TryDequeueForOneSecondAsync(CancellationToken stoppingToken)

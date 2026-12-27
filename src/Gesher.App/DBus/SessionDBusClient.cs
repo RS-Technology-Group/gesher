@@ -421,6 +421,15 @@ public sealed class SessionDBusClient : IAsyncDisposable
             static (Message message, object? _) => message.GetBodyReader().ReadBool(), null);
     }
 
+    public Task<bool> GetAutoReconnectAsync(CancellationToken token) =>
+        CallBoolAsync("GetAutoReconnect", token);
+
+    public Task<bool> SetAutoReconnectAsync(bool enabled, CancellationToken token) =>
+        CallBoolAsync("SetAutoReconnect", token, enabled);
+
+    public Task<bool> SetReconnectPausedAsync(bool paused, CancellationToken token) =>
+        CallBoolAsync("SetReconnectPaused", token, paused);
+
     public async Task<bool> ClearMemoryAsync(CancellationToken cancellationToken) =>
         await CallBoolAsync("ClearMemory", cancellationToken);
 
@@ -512,7 +521,7 @@ public sealed class SessionDBusClient : IAsyncDisposable
         return ValueTask.CompletedTask;
     }
 
-    private async Task<bool> CallBoolAsync(string member, CancellationToken cancellationToken)
+    private async Task<bool> CallBoolAsync(string member, CancellationToken cancellationToken, bool? argument = null)
     {
         await ConnectAsync(cancellationToken);
         MessageBuffer request;
@@ -522,7 +531,13 @@ public sealed class SessionDBusClient : IAsyncDisposable
                 destination: SessionDBusNames.Service,
                 path: SessionDBusNames.Path,
                 @interface: SessionDBusNames.Interface,
-                member: member);
+                member: member,
+                signature: argument is null ? null : "b");
+            if (argument is { } value)
+            {
+                writer.WriteBool(value);
+            }
+
             request = writer.CreateMessage();
         }
 
