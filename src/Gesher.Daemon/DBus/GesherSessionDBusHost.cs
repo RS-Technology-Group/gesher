@@ -181,10 +181,13 @@ public sealed class GesherSessionDBusHost : IPathMethodHandler, IAsyncDisposable
     private bool _started;
 
     public GesherSessionDBusHost(SessionController controller, SessionStateMapper mapper)
+        : this(controller, mapper, DBusAddress.Session!) { }
+
+    internal GesherSessionDBusHost(SessionController controller, SessionStateMapper mapper, string address)
     {
         _controller = controller ?? throw new ArgumentNullException(nameof(controller));
         _mapper = mapper ?? throw new ArgumentNullException(nameof(mapper));
-        _connection = new DBusConnection(DBusAddress.Session!);
+        _connection = new DBusConnection(address);
     }
 
     public string Path => SessionDBusNames.Path;
