@@ -66,7 +66,7 @@ Mudanças da branch `feat/messages-and-desktop-banners`:
 | Verificação | Resultado | Escopo |
 |---|---|---|
 | Restore em locked mode e build Release | Aprovados, sem avisos | Branch `chore/release-integrity` |
-| Testes automatizados | 237 aprovados | Branch `chore/release-integrity` |
+| Testes automatizados | 237 aprovados | Branch `chore/service-hardening` |
 | Teste de privacidade dos diagnósticos | Aprovado | Branch `chore/release-integrity` |
 | CI, mutação e CodeQL | Aprovados | PRs #2 a #5 |
 | Serviço e AppArmor em enforce | Aprovados: primeira execução, janela de pareamento e bloqueio de arquivos pessoais | VM Ubuntu 26.04 Server com adaptador virtual, sem telefone e sem GNOME |
