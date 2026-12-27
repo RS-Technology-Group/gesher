@@ -69,6 +69,8 @@ Troubleshooting: [docs/troubleshooting.md](docs/troubleshooting.md).
 
 ## Development
 
+Building requires .NET SDK 11.0.101, pinned in `global.json` for repeatable packages, and the .NET 10 runtime for the tests. Gesher targets .NET 10, which Ubuntu 26.04 provides.
+
 ```bash
 dotnet restore Gesher.slnx --locked-mode
 dotnet build Gesher.slnx -c Release --no-restore
