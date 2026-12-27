@@ -1,16 +1,10 @@
 #!/bin/sh
 set -e
 
-case "$1" in
-  remove|purge)
-    if command -v systemctl >/dev/null 2>&1; then
-      systemctl daemon-reload || true
-    fi
-    if [ "$1" = purge ]; then
-      echo "User data (~/.config/gesher, ~/.local/share/gesher) was not removed."
-      echo "Delete those directories manually if you want a clean slate."
-    fi
-    ;;
-esac
-
-exit 0
+if [ "$1" = remove ] && [ -d /run/systemd/system ] && command -v deb-systemd-invoke >/dev/null; then
+  deb-systemd-invoke --user daemon-reload || true
+fi
+if [ "$1" = purge ]; then
+  echo "User data in ~/.config/gesher and ~/.local/share/gesher was not removed."
+  echo "Bluetooth settings changed by the optional scripts were not reverted."
+fi

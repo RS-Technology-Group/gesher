@@ -12,8 +12,19 @@ fi
 
 systemctl daemon-reload
 
+for file in "${MAIN_CONF}" "${BACKUP}"; do
+  if [[ -L "${file}" ]]; then
+    echo "error: refusing to use a symbolic link: ${file}" >&2
+    exit 1
+  fi
+done
+if [[ ! -f "${MAIN_CONF}" ]]; then
+  echo "error: ${MAIN_CONF} not found" >&2
+  exit 1
+fi
+
 if [[ ! -f "${BACKUP}" ]]; then
-  cp "${MAIN_CONF}" "${BACKUP}"
+  cp -p "${MAIN_CONF}" "${BACKUP}"
   echo "Backup created: ${BACKUP}"
 fi
 
@@ -39,7 +50,7 @@ ensure_kv "Class" "${CLASS_VALUE}" "General"
 systemctl restart bluetooth
 sleep 1
 if command -v btmgmt >/dev/null 2>&1; then
-  btmgmt class 4 8 || true
+  timeout 10 btmgmt class 4 8 || echo "warning: could not set the adapter class now" >&2
 fi
 
 echo "ANCS BLE prep applied (ControllerMode=dual, Experimental=true, Class=${CLASS_VALUE} = A/V Hands-Free)."
