@@ -36,23 +36,6 @@ jobs:
             (.projects | type == "array" and length > 0 and
               all((.path | endswith(".csproj")) and (keys == ["path"])))
           ' "$RUNNER_TEMP/audit.json"
-      - name: Generate and check CycloneDX inventories
-        run: |
-          set -euo pipefail
-          dotnet tool install CycloneDX --tool-path "$RUNNER_TEMP/tools" --version 5.4.0
-          for project in Daemon App; do
-            "$RUNNER_TEMP/tools/dotnet-CycloneDX" "src/Gesher.$project/Gesher.$project.csproj" \
-              --disable-package-restore -o artifacts/sbom -fn "$project.cyclonedx.json" --output-format json
-            jq -e '.bomFormat == "CycloneDX" and (.components | length > 0) and
-              all(.. | strings; test("/home/|file://|[[:alnum:]._-]+@[[:alpha:]]+\\.") | not)' \
-              "artifacts/sbom/$project.cyclonedx.json"
-          done
-      - uses: actions/upload-artifact@v4
-        with:
-          name: cycloneDX
-          path: artifacts/sbom/*.cyclonedx.json
-          if-no-files-found: error
-          retention-days: 7
 
   package:
     runs-on: ubuntu-latest
@@ -63,14 +46,16 @@ jobs:
           dotnet-version: "10.0.x"
       - name: Install Lintian
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends lintian
-      - name: Build package
-        run: RELEASE_CHECKS=1 scripts/build-deb.sh
-      - name: Lint, install, upgrade and remove in a container
-        run: tests/packaging/test-deb.sh artifacts/deb/gesher_*_amd64.deb
+      - name: Test signing with throwaway keys
+        run: tests/packaging/release-signing.sh
+      - name: Build package, inventories and checksums
+        run: scripts/build-release.sh
+      - name: Install, upgrade and remove in a container
+        run: tests/packaging/test-deb.sh artifacts/release/gesher_*_amd64.deb
       - uses: actions/upload-artifact@v4
         with:
-          name: candidate-deb
-          path: artifacts/deb/*.deb
+          name: unsigned-package
+          path: artifacts/release/
           if-no-files-found: error
           retention-days: 7
 
