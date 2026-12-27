@@ -61,6 +61,9 @@ P0 = bloqueador de publicação. P1 = tratar antes da decisão de lançamento ou
 | GS-009 | P1 | Hardening e instalação em ambiente limpo pendentes | 3 + 4 |
 | GS-010 | P1 | Proteção de main não habilitada segundo listagem | 5 |
 | GS-011 | P1 | Menu da bandeja e controle da reconexão automática | 3 + 4 |
+| GS-012 | P1 | Abrir o Gesher na tela correspondente ao clicar em uma notificação | 3 + 4 |
+| GS-013 | P1 | Identidade visual, consistência das telas e acessibilidade | 3 + 4 |
+| GS-014 | P1 | Nome e ícone do aplicativo de origem nas notificações | 3 + 4 |
 
 ### GS-001: higiene de código e histórico
 
@@ -205,6 +208,49 @@ O ícone atual encaminha inclusive `ContextMenu` para `OpenRequested`. Implement
 
 Validar em Ubuntu GNOME com AppIndicator e sem bandeja disponível. Cobrir com testes a persistência das opções, o início automático e o cancelamento da reconexão. Conferir que a opção de início automático vale após sair e entrar na sessão, ligada e desligada, e após atualizar o pacote. Confirmar que quedas repetidas não duplicam o ícone, que o menu funciona nos dois idiomas e que sair impede novas tentativas em segundo plano.
 
+### GS-012: Notification Click Actions & Deep Linking
+
+Ao clicar no corpo de uma notificação do Linux, abrir o Gesher na tela correspondente. Restaurar a janela existente quando estiver minimizada e iniciar uma única instância se o aplicativo estiver fechado.
+
+| Notificação | Destino do clique |
+|---|---|
+| SMS | Conversa correspondente em Messages |
+| WhatsApp e outros aplicativos | Item correspondente em Notifications |
+| Chamada recebida ou em andamento | Tela da chamada atual, se ainda for a mesma |
+| Chamada perdida | Registro no histórico de chamadas quando disponível. Até lá, abrir Status |
+| Conexão ou desconexão | Status |
+
+- Registrar a ação padrão `default` no serviço de notificações do desktop. Preservar os botões de atender, rejeitar e encerrar. Clicar no corpo nunca deve executar uma ação de chamada.
+- Respeitar as preferências de banners. Verificar o bloqueio tanto na publicação quanto no clique. Com a tela bloqueada ou o estado incerto, não abrir conteúdo privado nem adiar a abertura para o desbloqueio.
+- Associar o clique à sessão e ao item original por identificador opaco, sem incluir mensagens ou números de telefone nos argumentos de ativação. Se o item expirar ou a sessão mudar, abrir Status sem recuperar dados antigos.
+- Manter os textos em inglês e português sincronizados em `Catalogs.cs`.
+
+Validar o roteamento com testes automatizados e no Ubuntu GNOME. Cobrir janela aberta, minimizada e fechada, cliques repetidos, bloqueio após a publicação, notificações antigas após esquecer o telefone e ações de chamada. Confirmar que o clique abre o destino esperado sem duplicar janelas ou ícones.
+
+### GS-013: Visual Identity, UI Consistency & Accessibility
+
+Preservar a [marca 7c](../branding/README.md) e os componentes nativos do GTK4 e da Libadwaita. A validação final da bandeja e das notificações depende do GS-011 e do GS-012.
+
+- Registrar em `docs/design-system.md` as diretrizes de uso da marca, cores, ícones, tipografia, espaçamento e hierarquia visual.
+- Substituir o PNG incorporado no SVG principal por formas vetoriais. Conferir a legibilidade em 16 e 24 px, usar o ícone simbólico na bandeja e padronizar a identificação do Gesher nas notificações do aplicativo e do daemon.
+- Revisar Status, Contacts, Notifications, Messages, Settings, About, pareamento e chamadas. Verificar alinhamento, ações principais e estados de carregamento, lista vazia, desconexão e erro quando aplicáveis.
+- Centralizar os textos em `Catalogs.cs`, com inglês como base e português sincronizado. Incluir as mensagens de indisponibilidade do daemon.
+- Executar o [roteiro de acessibilidade](a11y-manual.md) com teclado e Orca. Conferir foco visível, ordem de navegação, nomes acessíveis e contraste.
+
+Para o aceite, registrar os resultados no GNOME em temas claro e escuro, com janela compacta e escalas de 100%, 125%, 150% e 200%. Confirmar nos dois idiomas que os textos permanecem legíveis, os controles ficam acessíveis sem sobreposição e as ações principais funcionam pelo teclado. Usar apenas dados fictícios nas capturas.
+
+### GS-014: Smart Notification Identity & Presentation
+
+Mostrar o mesmo nome e ícone do aplicativo de origem nos banners do GNOME e na aba Notifications do Gesher. Distinguir o nome do aplicativo, o título da notificação e a prévia da mensagem, respeitando o layout do desktop.
+
+- Priorizar o nome escolhido pelo usuário. Na ausência de personalização, consultar o nome de exibição pelo comando ANCS `Get App Attributes` e recorrer ao catálogo local se a consulta falhar. Confirmar o identificador do OneFootball antes de associar o nome exibido como `iLiga` a esse aplicativo.
+- Priorizar o ícone escolhido pelo usuário. Depois, procurar no tema do Linux e no catálogo local de ícones com licença compatível. Se nenhum estiver disponível, usar um ícone de categoria ou o do Gesher.
+- Em **Settings → Notifications → Applications**, oferecer **Edit display name**, **Change icon**, **Show desktop notifications**, **Show notification preview** e **Mute notifications**. Persistir as preferências por identificador do aplicativo e manter as traduções em português.
+- Funcionar offline, sem APIs externas, downloads automáticos ou telemetria. Respeitar as restrições de tela bloqueada do GS-003 e as preferências globais de banners.
+- Manter o agrupamento e o destino do clique (GS-012) vinculados ao identificador original, mesmo após personalização. Seguir as diretrizes visuais do GS-013.
+
+Validar com dados fictícios o caso OneFootball, um aplicativo desconhecido, a ausência de nome ou ícone e dois aplicativos com o mesmo nome personalizado. Conferir a persistência após reinício, o silenciamento, a ocultação de prévias e a consistência entre o GNOME e o Gesher.
+
 ## 4. Ordem de execução e estratégia de branches
 
 ### Fase 1: higiene e CI
@@ -232,11 +278,17 @@ Branch sugerida: chore/release-packaging-hardening
 
 - GS-007, GS-008 e GS-009 (hardening).
 - Implementar GS-011 em branch separada do hardening.
+- Implementar a abertura do Gesher pelo clique nas notificações (GS-012).
+- Documentar as diretrizes visuais e alinhar ícones, telas e textos (GS-013).
+- Implementar a identificação e a personalização das notificações por aplicativo (GS-014).
 - Build e validação de pacote candidato, sem publicar release, com checklist de segurança e verificação.
 
 ### Fase 4: testes independentes e beta
 
 - Validar o menu e o comportamento de reconexão do GS-011 em desktop real.
+- Validar os destinos e a privacidade dos cliques nas notificações do GS-012 no GNOME.
+- Validar temas, escalas, idiomas e acessibilidade no GNOME (GS-013).
+- Conferir nomes, ícones e preferências por aplicativo no GNOME e no Gesher (GS-014).
 - Smoke em VM limpa, testes controlados em hardware real e beta fechado.
 - Registrar evidências e revisão externa conforme critérios acordados.
 - Não iniciar ações no telefone ou dispositivos do usuário sem consentimento.
