@@ -14,7 +14,7 @@ Este arquivo resume o andamento do plano. Os critérios de aceite completos cont
 | 1. Higiene e CI | Concluída, exceto o histórico do GS-001 | Nenhuma no momento |
 | 2. Privacidade e segurança | Código pronto, risco do GS-006 aceito, validação pendente | Testar em desktop e telefone reais com dados sintéticos |
 | 3. Distribuição | GS-007 e GS-008 implementados em PRs | Testar o serviço com AppArmor bloqueando e telefone real (GS-009) |
-| 4. Testes e beta | Não iniciada | Smoke em VM Ubuntu limpa |
+| 4. Testes e beta | Validação parcial em VM e no desktop | Completar o fluxo com telefone e iniciar o beta |
 | 5. GO/NO-GO | Não iniciada | Depende das fases anteriores |
 
 ## Achados
@@ -23,7 +23,7 @@ Este arquivo resume o andamento do plano. Os critérios de aceite completos cont
 |---|---|---|---|
 | GS-001 | P0 | Adiado por decisão do proprietário | Limpar o histórico Git e o pacote da v0.1.0 |
 | GS-002 | P0 | Código pronto | Validar MAP e PBAP reais e a limpeza após interrupção |
-| GS-003 | P0 | Código pronto, detecção da sessão corrigida | Validar com mensagens reais no GNOME, com a tela bloqueada e desbloqueada |
+| GS-003 | P0 | Código pronto, detecção da sessão corrigida | Validar com mensagens sintéticas do telefone no GNOME, com a tela bloqueada e desbloqueada |
 | GS-004 | P0 | Correções concluídas | Confirmar o upload do CodeQL quando code scanning estiver disponível |
 | GS-005 | P1 | Código pronto | Conferir o relatório de suporte em uso real |
 | GS-006 | P1 | Risco aceito pelo proprietário em 27/12/2026 | Nada. SMS e chamadas ficam sem confirmação |
@@ -32,7 +32,7 @@ Este arquivo resume o andamento do plano. Os critérios de aceite completos cont
 | GS-009 | P1 | Parcial. AppArmor do serviço em enforce no PR #11 | Testar com telefone, inclusive SMS e chamada, segundo telefone, beta e revisão externa |
 | GS-010 | P1 | Modelos e [política](governance.md) prontos no PR #12 | O proprietário precisa ativar as regras da `main` quando o plano do GitHub permitir |
 | GS-011 | P1 | Implementado no PR #7 | Testar [menu da bandeja, início automático e reconexão](gesher-public-release-plan.md#gs-011-menu-da-bandeja-e-reconexão-automática) no desktop real com telefone |
-| GS-012 | P1 | Implementado no PR #8. Clique confirmado com telefone real | Testar no desktop real a [abertura pelo clique](gesher-public-release-plan.md#gs-012-notification-click-actions--deep-linking) com a tela bloqueada e o fechamento do aviso pelo iPhone |
+| GS-012 | P1 | PR #8 e complemento local para abrir Status pelos avisos de conexão | Testar no desktop real os avisos de conexão e a [abertura pelo clique](gesher-public-release-plan.md#gs-012-notification-click-actions--deep-linking) com a tela bloqueada e o fechamento do aviso pelo iPhone |
 | GS-013 | P1 | Implementado no PR #10 | Conferir [telas e acessibilidade](a11y-manual.md) em uma tela real e ouvir o Orca |
 | GS-014 | P1 | Implementado no PR #9 | Sem troca manual de ícone e sem busca na internet, por decisão do proprietário. Testar [nomes e ícones](gesher-public-release-plan.md#gs-014-smart-notification-identity--presentation) e **Limpar tudo** com telefone real |
 
@@ -55,10 +55,10 @@ Este arquivo resume o andamento do plano. Os critérios de aceite completos cont
 | `chore/service-hardening` | GS-009 (isolamento do serviço), sobre a branch anterior | PR #6 em rascunho, checks aprovados |
 | `feat/tray-menu-and-startup` | GS-011, sobre a branch anterior | PR #7 em rascunho, checks aprovados |
 | `feat/notification-click-actions` | GS-012, sobre a branch anterior | PR #8 em rascunho, checks aprovados |
-| `feat/notification-identity` | GS-014, sobre a branch anterior | PR #9 em rascunho |
-| `feat/visual-identity-accessibility` | GS-013, sobre a branch anterior | PR #10 em rascunho |
-| `feat/apparmor-enforce` | GS-009 (AppArmor), sobre a branch anterior | PR #11 em rascunho |
-| `chore/project-governance` | GS-010, sobre a branch anterior | PR #12 em rascunho |
+| `feat/notification-identity` | GS-014, sobre a branch anterior | PR #9 em rascunho, checks aprovados |
+| `feat/visual-identity-accessibility` | GS-013, sobre a branch anterior | PR #10 em rascunho, checks aprovados |
+| `feat/apparmor-enforce` | GS-009 (AppArmor), sobre a branch anterior | PR #11 em rascunho, checks aprovados |
+| `chore/project-governance` | GS-010, sobre a branch anterior | PR #12 em rascunho, checks aprovados |
 | `feat/remove-custom-app-icons` | Remove a troca manual de ícone do GS-014, sobre a branch anterior | Somente local, sem PR e sem CI |
 
 Ordem de merge: #2 a #12, em sequência.
@@ -76,9 +76,9 @@ Mudanças da branch `feat/messages-and-desktop-banners`:
 | Verificação | Resultado | Escopo |
 |---|---|---|
 | Restore em locked mode e build Release | Aprovados, sem avisos | Branch `chore/release-integrity` |
-| Testes automatizados | 281 aprovados | Branch `feat/remove-custom-app-icons` |
-| Teste de privacidade dos diagnósticos | Aprovado | Branch `chore/release-integrity` |
-| CI, mutação e CodeQL | Aprovados | PRs #2 a #8 |
+| Testes automatizados | 283 aprovados | Árvore local com o complemento do GS-012 |
+| Teste de privacidade dos diagnósticos | Aprovado | Commit `01527b0` |
+| CI, mutação e CodeQL | Aprovados | PRs #2 a #12 |
 | Perfil AppArmor do app em enforce | Telas principais, Aplicativos e bandeja sem recusas. O pacote mantém este perfil só registrando | GNOME em VM, telefone simulado |
 | Telas, temas, escalas, teclado e Orca | Aprovados, com as exceções listadas no [roteiro](a11y-manual.md) | GNOME em VM, dados sintéticos |
 | Serviço e AppArmor em enforce | Aprovados: primeira execução, janela de pareamento e bloqueio de arquivos pessoais | VM Ubuntu 26.04 Server com adaptador virtual, sem telefone e sem GNOME |
@@ -90,6 +90,18 @@ Mudanças da branch `feat/messages-and-desktop-banners`:
 | Candidata completa (`.deb`, SBOM, checksums) | Arquivos idênticos em dois diretórios; SBOM confere com as bibliotecas do pacote | Mesmo commit e mesma máquina |
 | Assinatura e verificação | Aprovadas, com rejeição de arquivo alterado, extra, chave errada e chave expirada | Chaves descartáveis de teste |
 | Interface, telefone e desktop reais | Parcial: conexão, avisos sem repetição e clique que abre o Gesher | Desktop do proprietário, antes do GS-013 e do AppArmor em enforce |
+
+### Validação local do commit `01527b0`
+
+Em 27/12/2026, `dotnet restore Gesher.slnx --locked-mode`, `dotnet build Gesher.slnx -c Release --no-restore` e `dotnet test Gesher.slnx -c Release --no-build` passaram. Foram 281 testes sem falhas ou exclusões. O comando `dotnet test tests/Gesher.Core.Tests -c Release --no-restore -p:CoverageGate=true` registrou 99,48% de linhas e 96,22% de ramificações no Core.
+
+Passaram também `bash tests/scripts/diagnostic-privacy.sh` e `apparmor_parser -Q -K packaging/apparmor/gesher.{app,daemon}`. O parser verifica os perfis sem carregá-los. Os resultados de VM, empacotamento e telefone acima são de execuções anteriores.
+
+### Validação local do complemento do GS-012
+
+O build Release sem restore passou sem avisos. A suíte completa com `dotnet test Gesher.slnx -c Release --no-build` passou com 283 testes. Em D-Bus isolado, os dois novos testes verificaram a preferência persistente, a compatibilidade com as opções anteriores, os cliques para Status, a supressão de oscilações, as ações manuais e o bloqueio simulado. Falta repetir no GNOME com o telefone real.
+
+O caso específico de OneFootball do GS-014 também permanece sem confirmação.
 
 ## Pendências da Fase 3
 
