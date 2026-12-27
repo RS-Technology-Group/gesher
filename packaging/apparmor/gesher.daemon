@@ -1,9 +1,9 @@
-# AppArmor profile for Gesher.Daemon. Complain mode logs violations without blocking them.
+# AppArmor profile for Gesher.Daemon. It blocks everything not listed here.
 
 abi <abi/4.0>,
 #include <tunables/global>
 
-profile gesher.daemon /usr/lib/gesher/Gesher.Daemon flags=(attach_disconnected,complain) {
+profile gesher.daemon /usr/lib/gesher/Gesher.Daemon flags=(attach_disconnected) {
   #include <abstractions/base>
   #include <abstractions/nameservice-strict>
   #include <abstractions/dbus-strict>
@@ -40,6 +40,7 @@ profile gesher.daemon /usr/lib/gesher/Gesher.Daemon flags=(attach_disconnected,c
   @{PROC}/sys/kernel/** r,
   @{PROC}/sys/vm/** r,
   owner @{PROC}/@{pid}/** r,
+  owner @{PROC}/@{pid}/mountinfo rk,
   # .NET walks the process tree when it stops a helper.
   @{PROC}/@{pid}/{stat,status,cmdline} rk,
   @{PROC}/@{pid}/task/ r,
@@ -60,7 +61,7 @@ profile gesher.daemon /usr/lib/gesher/Gesher.Daemon flags=(attach_disconnected,c
   deny network inet,
   deny network inet6,
 
-  profile tools flags=(attach_disconnected,complain) {
+  profile tools flags=(attach_disconnected) {
     #include <abstractions/base>
     #include <abstractions/bash>
     #include <abstractions/nameservice-strict>

@@ -11,7 +11,7 @@
 - Restart enabled user services on upgrade and stop them on removal.
 - Generate dependency inventories, checksums and build information with each release candidate. Add offline signing and verification.
 - Pin the .NET 11 SDK for builds. Gesher still targets and runs on .NET 10.
-- Tighten the daemon service, create its private directories on first start and correct its AppArmor profile. The profile stays in complain mode.
+- Tighten the daemon service, create its private directories on first start and correct its AppArmor profile.
 - Load the AppArmor profiles during install and upgrade. An older loaded profile could stop the daemon from starting.
 - Keep starting when a saved state file is empty or damaged, and write state files so that a power loss does not empty them.
 - Add a tray menu with the connection state, connect or disconnect, settings and quit.
@@ -32,6 +32,7 @@
 - Leave the call screen when the service stops, and recover when it starts again.
 - Enable the call buttons again when answering or declining fails, and enable Hang up after answering.
 - Add window buttons to the pairing and call screens.
+- Enforce the AppArmor profile of the service. Rewrite the profile of the app, which still only logs.
 
 ## 0.1.0
 

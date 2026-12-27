@@ -47,7 +47,7 @@ Closing the transfer handle requests deletion, including on cancellation. The su
 
 ## Service isolation
 
-The service blocks IP networking and limits system calls. On default Ubuntu, systemd cannot hide the user's files from it, and the AppArmor profile that can do so ships in complain mode. See [the hardening notes](packaging/systemd/SECURITY-NOTES.md).
+The service blocks IP networking and limits system calls. On default Ubuntu, systemd cannot hide the user's files from it, so the package includes an AppArmor profile that blocks the service from them. The profile of the app only logs. See [the hardening notes](packaging/systemd/SECURITY-NOTES.md).
 
 ## Trust boundary (session D-Bus)
 
