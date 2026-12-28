@@ -19,4 +19,26 @@ public sealed class ContactListPresenterTests
         Assert.Empty(ContactListPresenter.Filter(contacts, "zzz"));
         Assert.Equal(2, ContactListPresenter.Filter(contacts, " ").Count);
     }
+
+    [Fact]
+    public void SecondaryNumberSearchKeepsBothDestinationsInOrder()
+    {
+        ContactDto contact = new()
+        {
+            DisplayName = "José",
+            PhoneNumbers = [" ", " +1 202 555 0101 ", "+1 202 555 0102", "+1 202 555 0101"]
+        };
+
+        ContactDto match = Assert.Single(ContactListPresenter.Filter([contact], "5550102"));
+        Assert.Equal("José", ContactListPresenter.RowTitle(match));
+        Assert.Equal(new[] { "+1 202 555 0101", "+1 202 555 0102" }, ContactListPresenter.Numbers(match));
+    }
+
+    [Fact]
+    public void BlankNumbersDoNotCreateActionsOrExtraChoices()
+    {
+        Assert.Empty(ContactListPresenter.Numbers(new() { PhoneNumbers = ["", " "] }));
+        Assert.Equal("+12025550101", Assert.Single(ContactListPresenter.Numbers(
+            new() { PhoneNumbers = ["", "+12025550101"] })));
+    }
 }

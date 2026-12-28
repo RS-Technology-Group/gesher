@@ -2213,35 +2213,59 @@ public sealed class MainWindowController : IAsyncDisposable
         foreach (ContactDto contact in visible)
         {
             string title = ContactListPresenter.RowTitle(contact);
-            Adw.ActionRow row = Adw.ActionRow.New();
-            row.SetTitle(title);
-            row.SetSubtitle(ContactListPresenter.RowSubtitle(contact));
-            row.SetSubtitleLines(2);
-            row.SetTitleLines(1);
-            row.SetActivatable(false);
-
+            IReadOnlyList<string> numbers = ContactListPresenter.Numbers(contact);
             Adw.Avatar avatar = Adw.Avatar.New(32, title, true);
             avatar.SetValign(Gtk.Align.Center);
+
+            if (numbers.Count > 1)
+            {
+                Adw.ExpanderRow group = Adw.ExpanderRow.New();
+                group.SetUseMarkup(false);
+                group.SetTitle(title);
+                group.SetSubtitle(UiText.Tf("contacts.numbers", numbers.Count));
+                group.AddPrefix(avatar);
+                foreach (string number in numbers)
+                {
+                    group.AddRow(CreateNumberRow(title, number, nested: true));
+                }
+
+                _contactsList.Append(group);
+                continue;
+            }
+
+            Adw.ActionRow row = CreateNumberRow(title, numbers.FirstOrDefault() ?? string.Empty, nested: false);
             row.AddPrefix(avatar);
-
-            string number = ContactListPresenter.PrimaryNumber(contact);
-            Gtk.Button callButton = Gtk.Button.NewWithLabel(UiText.T("contacts.call"));
-            callButton.AddCssClass("flat");
-            callButton.SetValign(Gtk.Align.Center);
-            callButton.Sensitive = number.Length > 0;
-            callButton.OnClicked += (_, _) => _ = OnCallContactAsync(number);
-            row.AddSuffix(callButton);
-
-            Gtk.Button messageButton = Gtk.Button.NewWithLabel(UiText.T("contacts.message"));
-            messageButton.AddCssClass("flat");
-            messageButton.SetValign(Gtk.Align.Center);
-            messageButton.Sensitive = number.Length > 0;
-            messageButton.OnClicked += (_, _) => ShowComposeDialog(number, title);
-            row.AddSuffix(messageButton);
             _contactsList.Append(row);
         }
 
         _contactsStack.SetVisibleChildName("list");
+    }
+
+    private Adw.ActionRow CreateNumberRow(string title, string number, bool nested)
+    {
+        Adw.ActionRow row = Adw.ActionRow.New();
+        row.SetUseMarkup(false);
+        row.SetTitle(nested ? number : title);
+        if (!nested)
+        {
+            row.SetSubtitle(number.Length == 0 ? UiText.T("contacts.no_number") : number);
+            row.SetTitleLines(1);
+        }
+
+        row.SetActivatable(false);
+        Gtk.Button callButton = Gtk.Button.NewWithLabel(UiText.T("contacts.call"));
+        callButton.AddCssClass("flat");
+        callButton.SetValign(Gtk.Align.Center);
+        callButton.Sensitive = number.Length > 0;
+        callButton.OnClicked += (_, _) => _ = OnCallContactAsync(number);
+        row.AddSuffix(callButton);
+        Gtk.Button messageButton = Gtk.Button.NewWithLabel(UiText.T("contacts.message"));
+        messageButton.AddCssClass("flat");
+        messageButton.SetValign(Gtk.Align.Center);
+        messageButton.Sensitive = number.Length > 0;
+        messageButton.OnClicked += (_, _) => ShowComposeDialog(number, title);
+        row.AddSuffix(messageButton);
+        return row;
     }
 
     private async Task RefreshContactsAsync()

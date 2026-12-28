@@ -15,6 +15,7 @@
 
 ### Fixed
 
+- Expand a contact to call or message any of their phone numbers.
 - Subscribe to both iPhone notification channels on each connection and queue requests during notification replay.
 - Keep starting when a saved state file is empty or damaged, and write state files so that a power loss does not empty them.
 - Stop showing the same iPhone notifications again every 45 seconds. Notifications already on the iPhone when Gesher connects are listed without a banner.

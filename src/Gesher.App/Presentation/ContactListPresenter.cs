@@ -13,21 +13,14 @@ public static class ContactListPresenter
         return string.IsNullOrWhiteSpace(name) ? UiText.T("contacts.unnamed") : name;
     }
 
-    public static string RowSubtitle(ContactDto contact)
+    public static IReadOnlyList<string> Numbers(ContactDto contact)
     {
         ArgumentNullException.ThrowIfNull(contact);
-        if (contact.PhoneNumbers.Count == 0)
-        {
-            return UiText.T("contacts.no_number");
-        }
-
-        string first = PlainText.Sanitize(contact.PhoneNumbers[0]);
-        if (contact.PhoneNumbers.Count == 1)
-        {
-            return first;
-        }
-
-        return UiText.Tf("contacts.numbers", first, contact.PhoneNumbers.Count - 1);
+        return contact.PhoneNumbers
+            .Where(number => !string.IsNullOrWhiteSpace(number))
+            .Select(number => number.Trim())
+            .Distinct(StringComparer.Ordinal)
+            .ToArray();
     }
 
     public static string EmptyTitle(bool phoneConnected, bool needsAuth) =>
@@ -47,12 +40,6 @@ public static class ContactListPresenter
         return phoneConnected
             ? UiText.T("contacts.empty_desc")
             : UiText.T("contacts.connect");
-    }
-
-    public static string PrimaryNumber(ContactDto contact)
-    {
-        ArgumentNullException.ThrowIfNull(contact);
-        return contact.PhoneNumbers.FirstOrDefault(n => !string.IsNullOrWhiteSpace(n)) ?? string.Empty;
     }
 
     public static IReadOnlyList<ContactDto> Filter(IReadOnlyList<ContactDto> contacts, string? query)
