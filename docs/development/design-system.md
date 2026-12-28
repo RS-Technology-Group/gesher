@@ -4,7 +4,7 @@ Gesher looks like a GNOME app. Use GTK 4 and libadwaita widgets as they are, and
 
 ## Brand
 
-The mark is **7c**: a phone, a wave and a laptop. See [branding/README.md](../branding/README.md).
+The mark is **7c**: a phone, a wave and a laptop. See [branding/README.md](../../branding/README.md).
 
 | File | Use |
 | --- | --- |
@@ -60,4 +60,4 @@ In the interface, use the theme's named styles: `suggested-action` for the main 
 
 ## Accessibility
 
-Follow [a11y-manual.md](a11y-manual.md). Use `A11y.Name` only for widgets without visible text, because it replaces the text that a screen reader speaks. Use `A11y.Describe` to add context.
+Follow [a11y-manual.md](../testing/a11y-manual.md). Use `A11y.Name` only for widgets without visible text, because it replaces the text that a screen reader speaks. Use `A11y.Describe` to add context.

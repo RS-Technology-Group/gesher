@@ -8,7 +8,7 @@ Only the latest tagged release and `main` receive security fixes while Gesher is
 
 Do **not** open a public issue for security findings.
 
-Use GitHub private vulnerability reporting on this repository, or email the maintainer listed in the organization profile.
+Use GitHub private vulnerability reporting when available, or email [security@rsouza.dev](mailto:security@rsouza.dev).
 
 Please include:
 

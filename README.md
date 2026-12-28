@@ -1,6 +1,19 @@
+<img src="packaging/icons/hicolor/128x128/apps/gesher.png" width="80" height="80" alt="Gesher icon">
+
 # Gesher
 
-Experimental Bluetooth bridge between one iPhone and a Linux notebook: contacts, notifications/messages (ANCS), and calls.
+Connect your iPhone to a Linux desktop over Bluetooth. Read notifications, find contacts, send SMS and manage calls from your computer. Gesher processes data locally and needs no cloud account.
+
+**0.2.0 experimental · Ubuntu GNOME · amd64**
+Maintained by [RS Technology Group LLC](https://rsouza.dev).
+
+[First use](docs/first-use.md) · [Compatibility](docs/compatibility.md) · [Documentation](docs/README.md) · [Changelog](CHANGELOG.md) · [Support Gesher](SPONSORS.md)
+
+## What's new in 0.2.0
+
+- Connect, disconnect or quit from the tray. Choose whether to start at login or reconnect automatically.
+- Click a notification to open the relevant view on an unlocked desktop.
+- Choose which apps can show desktop banners and message previews. **Clear all** also dismisses notifications on the phone.
 
 **Status:** pre-1.0 / experimental. Do not use for high-risk data while independent review is pending.
 
@@ -15,16 +28,16 @@ Experimental Bluetooth bridge between one iPhone and a Linux notebook: contacts,
 
 See [SECURITY.md](SECURITY.md) for reporting vulnerabilities and data handling.
 
-## Limits (honest)
+## Compatibility limits
 
-| Feature | v1 behavior |
+| Feature | Experimental behavior |
 | --- | --- |
 | Message history | The inbox resets when the daemon restarts |
 | Incoming messages | ANCS alerts (full MAP inbox not the primary path) |
 | Outbound SMS | MAP `SendSms` when **Show Message Notifications** is on |
-| Dial / answer | HFP + PipeWire; Answer on GNOME banner |
+| Dial / answer | HFP and PipeWire, with Answer on the GNOME banner |
 | Groups / attachments / photos | Not delivered |
-| Desktop | Ubuntu GNOME first; Debian/Fedora smoke later |
+| Desktop | Ubuntu GNOME is the primary target. Debian and Fedora are unverified. |
 
 ## Requirements
 
@@ -44,7 +57,7 @@ systemctl --user enable --now gesher.service
 
 Tested combinations: [docs/compatibility.md](docs/compatibility.md).
 
-Then launch **Gesher** from the app menu (or `/usr/lib/gesher/Gesher.App`). Close the window to keep it in the tray.
+Then launch **Gesher** from the app menu (or `/usr/lib/gesher/Gesher.App`). Enable close-to-tray in Settings to keep Gesher available after closing the window.
 
 Optional one-time BlueZ prep (forget/re-pair after ANCS script):
 
@@ -77,7 +90,11 @@ dotnet test Gesher.slnx -c Release --no-build
 ./scripts/build-deb.sh
 ```
 
-Mutation testing: [docs/mutation.md](docs/mutation.md). Roadmap: [docs/roadmap.md](docs/roadmap.md).
+[Contributing](CONTRIBUTING.md) · [Mutation testing](docs/development/mutation.md) · [Roadmap](docs/roadmap.md)
+
+## Support Gesher
+
+[RS Technology Group LLC](https://rsouza.dev) maintains Gesher. [See how to help and what sponsorship would fund](SPONSORS.md).
 
 ## License
 

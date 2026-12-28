@@ -21,7 +21,7 @@ Examples of unacceptable behavior:
 
 ## Enforcement
 
-Report concerns to the maintainers via the contact channel in [SECURITY.md](SECURITY.md) or the GitHub organization profile. Maintainers may remove contributions or ban participants who violate this code.
+Report concerns privately to RS Technology Group LLC using the project maintainer address [security@rsouza.dev](mailto:security@rsouza.dev). Avoid posting personal details in public issues. Maintainers may remove contributions or ban participants who violate this code.
 
 ## Attribution
 
