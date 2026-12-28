@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.2.0 (experimental, unreleased)
+## 0.2.0 (experimental)
 
 ### Added
 
@@ -16,7 +16,6 @@
 ### Fixed
 
 - Detect the Bluetooth adapter at startup even when Linux assigns it a different index than hci0.
-
 - Translate protected notification and phone labels when the service runs in Portuguese.
 - Expand a contact to call or message any of their phone numbers.
 - Subscribe to both iPhone notification channels on each connection and queue requests during notification replay.
