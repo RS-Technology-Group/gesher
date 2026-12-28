@@ -4,6 +4,7 @@ using Gesher.Contracts.V1;
 using Gesher.Core.Calls;
 using Gesher.Core.Messages;
 using Gesher.Core.Notifications;
+using Gesher.Daemon.Notifications;
 using Gesher.Daemon.Session;
 using Tmds.DBus.Protocol;
 
@@ -85,6 +86,11 @@ public sealed class GesherSessionDBusHost : IPathMethodHandler, IAsyncDisposable
           <method name="ResolveContactName">
             <arg direction="in" type="s" name="phone_number"/>
             <arg direction="out" type="s" name="display_name"/>
+          </method>
+          <method name="ResolveActivation">
+            <arg direction="in" type="s" name="code"/>
+            <arg direction="out" type="s" name="kind"/>
+            <arg direction="out" type="s" name="key"/>
           </method>
           <method name="ClearMemory">
             <arg direction="out" type="b" name="accepted"/>
@@ -200,11 +206,19 @@ public sealed class GesherSessionDBusHost : IPathMethodHandler, IAsyncDisposable
     private readonly SessionStateMapper _mapper;
     private bool _started;
 
-    public GesherSessionDBusHost(SessionController controller, SessionStateMapper mapper)
-        : this(controller, mapper, DBusAddress.Session!) { }
+    private readonly FreedesktopNotificationPublisher? _banners;
 
-    internal GesherSessionDBusHost(SessionController controller, SessionStateMapper mapper, string address)
+    public GesherSessionDBusHost(
+        SessionController controller, SessionStateMapper mapper, FreedesktopNotificationPublisher banners)
+        : this(controller, mapper, DBusAddress.Session!, banners) { }
+
+    internal GesherSessionDBusHost(
+        SessionController controller,
+        SessionStateMapper mapper,
+        string address,
+        FreedesktopNotificationPublisher? banners = null)
     {
+        _banners = banners;
         _controller = controller ?? throw new ArgumentNullException(nameof(controller));
         _mapper = mapper ?? throw new ArgumentNullException(nameof(mapper));
         _connection = new DBusConnection(address);
@@ -275,7 +289,7 @@ public sealed class GesherSessionDBusHost : IPathMethodHandler, IAsyncDisposable
     private static bool IsAllowedSignature(string? member, string signature) =>
         member switch
         {
-            "ResolveContactName" or "DeleteMessage" or "PlaceCall" => signature == "s",
+            "ResolveContactName" or "DeleteMessage" or "PlaceCall" or "ResolveActivation" => signature == "s",
             "SendSms" => signature == "ss",
             "DismissNotification" => signature == "u",
             "MarkConversationRead" => signature == "as",
@@ -395,6 +409,18 @@ public sealed class GesherSessionDBusHost : IPathMethodHandler, IAsyncDisposable
                     {
                         string phoneNumber = context.Request.GetBodyReader().ReadString();
                         ReplyString(context, _controller.ResolveContactName(phoneNumber) ?? string.Empty);
+                        break;
+                    }
+                    case "ResolveActivation":
+                    {
+                        string code = context.Request.GetBodyReader().ReadString();
+                        (string kind, string key) = _banners is null
+                            ? (AppActivation.None, string.Empty)
+                            : await _banners.ResolveActivationAsync(code);
+                        using MessageWriter writer = context.CreateReplyWriter("ss");
+                        writer.WriteString(kind);
+                        writer.WriteString(key);
+                        context.Reply(writer.CreateMessage());
                         break;
                     }
                     case "ClearMemory":

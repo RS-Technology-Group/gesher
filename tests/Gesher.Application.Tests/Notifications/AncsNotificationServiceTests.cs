@@ -6,6 +6,23 @@ namespace Gesher.Application.Tests.Notifications;
 public sealed class AncsNotificationServiceTests
 {
     [Fact]
+    public void TryAdd_RaisesOnlyWhenContentChanges()
+    {
+        AncsNotificationService service = new(new NotificationInbox(), new AppCatalog());
+        int added = 0;
+        service.NotificationAdded += _ => added++;
+        AncsNotification Create(string message, bool preExisting) => new(
+            7, AncsCategories.Social, "test.app", "Ada", message, DateTimeOffset.UtcNow, preExisting);
+
+        Assert.True(service.TryAdd(Create("one", false)));
+        Assert.True(service.TryAdd(Create("one", true)));
+        Assert.Equal(1, added);
+        Assert.True(service.TryAdd(Create("two", false)));
+        Assert.Equal(2, added);
+        Assert.Equal(1, service.Inbox.Count);
+    }
+
+    [Fact]
     public void TryAdd_RaisesNotificationAdded()
     {
         AncsNotificationService service = new(new NotificationInbox(), new AppCatalog());

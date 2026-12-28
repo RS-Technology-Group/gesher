@@ -95,6 +95,9 @@ public sealed class MainWindowController : IAsyncDisposable
     private readonly SettingSwitch _backgroundSwitch;
     private readonly SettingSwitch _reconnectSwitch;
     private bool _browsingUnregistered;
+    private string? _pendingActivation;
+    private bool _loaded;
+    private readonly Dictionary<uint, Gtk.Widget> _notificationRows = [];
     private bool _busyPhoneAction;
     private bool _quitting;
     private bool _disposed;
@@ -836,6 +839,79 @@ public sealed class MainWindowController : IAsyncDisposable
         _ = ShowShellTab("settings");
     }
 
+    /// <summary>Opens the screen behind a clicked desktop notification.</summary>
+    public void OpenActivation(string code)
+    {
+        // The window token from the desktop is valid only now, so show the window before asking the daemon.
+        ShowFromTray();
+        _pendingActivation = code;
+        if (_loaded)
+        {
+            _ = OpenPendingActivationAsync();
+        }
+    }
+
+    private async Task OpenPendingActivationAsync()
+    {
+        if (Interlocked.Exchange(ref _pendingActivation, null) is not { } code)
+        {
+            return;
+        }
+
+        string kind = AppActivation.Status;
+        string key = string.Empty;
+        try
+        {
+            (kind, key) = await _client.ResolveActivationAsync(code, CancellationToken.None);
+        }
+        catch (Exception)
+        {
+            // Status explains what is wrong when the daemon does not answer.
+        }
+
+        if (kind == AppActivation.None || TryOpenTarget(kind, key))
+        {
+            return;
+        }
+
+        OpenWindow();
+        _ = ShowShellTab("status");
+    }
+
+    private bool TryOpenTarget(string kind, string key)
+    {
+        switch (kind)
+        {
+            case AppActivation.Call when _call is not null && CallScreenPresenter.IsVisible(_call):
+                ShowFullCallScreen();
+                return true;
+            case AppActivation.Message when ConversationListPresenter.FindByHandle(_messages, key) is { } conversation:
+                if (ShowShellTab("messages"))
+                {
+                    OpenConversation(conversation);
+                }
+
+                return true;
+            case AppActivation.Notification when uint.TryParse(key, out uint uid) &&
+                                                 _notifications.Any(item => item.Uid == uid):
+                if (ShowShellTab("notifications"))
+                {
+                    _selectedAppId = NotificationFeedPresenter.AllAppsId;
+                    RenderNotifications();
+                    if (_notificationRows.TryGetValue(uid, out Gtk.Widget? row))
+                    {
+                        // Focus scrolls to the row and shows which one was clicked.
+                        _ = row.GrabFocus();
+                        _window.SetFocusVisible(true);
+                    }
+                }
+
+                return true;
+            default:
+                return false;
+        }
+    }
+
     /// <summary>Connects or disconnects the registered phone. Without one, opens the pairing page.</summary>
     public async Task TogglePhoneAsync()
     {
@@ -977,6 +1053,8 @@ public sealed class MainWindowController : IAsyncDisposable
             _ = LoadBannersAsync(cancellationToken);
             _ = LoadReconnectAsync();
             _appFilter.Sensitive = true;
+            _loaded = true;
+            _ = OpenPendingActivationAsync();
             return true;
         }
         catch (Exception) when (_disposed)
@@ -2314,6 +2392,7 @@ public sealed class MainWindowController : IAsyncDisposable
         IReadOnlyList<NotificationDto> visible =
             NotificationFeedPresenter.Filter(_notifications, _selectedAppId);
         _notificationsList.RemoveAll();
+        _notificationRows.Clear();
 
         if (visible.Count == 0)
         {
@@ -2356,6 +2435,7 @@ public sealed class MainWindowController : IAsyncDisposable
             row.AddSuffix(mute);
             row.AddSuffix(dismiss);
             _notificationsList.Append(row);
+            _notificationRows[uid] = row;
         }
 
         _notificationsStack.SetVisibleChildName("list");

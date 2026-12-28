@@ -91,7 +91,8 @@ public sealed class CallEventService
 
     private void OnNotificationAdded(AncsNotification notification)
     {
-        if (!TryMap(notification, out CallPhase phase, out string remoteLabel))
+        if (!TryMap(notification, out CallPhase phase, out string remoteLabel) ||
+            (notification.PreExisting && phase == CallPhase.Missed))
         {
             return;
         }

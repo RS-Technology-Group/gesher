@@ -10,6 +10,19 @@ namespace Gesher.Application.Tests.Calls;
 
 public sealed class CallEventServiceTests
 {
+    [Theory]
+    [InlineData(AncsCategories.MissedCall, "Missed Call", CallPhase.Idle)]
+    [InlineData(AncsCategories.IncomingCall, "Incoming Call", CallPhase.Ringing)]
+    public void PreExisting_IgnoresOldMissedCallButKeepsRingingCall(byte category, string message, CallPhase expected)
+    {
+        Fixture fixture = Fixture.Create();
+
+        Assert.True(fixture.Notifications.TryAdd(new(
+            111, category, AncsCategories.MobilePhoneAppId, "Ada", message, DateTimeOffset.UtcNow, preExisting: true)));
+
+        Assert.Equal(expected, fixture.Calls.Current.Phase);
+    }
+
     [Fact]
     public void IncomingCall_SetsRinging()
     {

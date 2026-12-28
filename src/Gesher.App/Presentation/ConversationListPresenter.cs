@@ -30,6 +30,15 @@ public static class ConversationListPresenter
             .ToArray();
     }
 
+    public static ConversationSummary? FindByHandle(IReadOnlyList<MessageDto> messages, string handle)
+    {
+        ArgumentNullException.ThrowIfNull(messages);
+        return messages.FirstOrDefault(m => string.Equals(m.Handle, handle, StringComparison.Ordinal)) is { } message
+            ? Build(messages).FirstOrDefault(c =>
+                string.Equals(c.Key, ConversationKey(message), StringComparison.OrdinalIgnoreCase))
+            : null;
+    }
+
     public static string RowSubtitle(ConversationSummary item, DateTimeOffset now)
     {
         ArgumentNullException.ThrowIfNull(item);

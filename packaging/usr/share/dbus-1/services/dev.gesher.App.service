@@ -1,0 +1,4 @@
+[D-BUS Service]
+Name=dev.gesher.App
+Exec=/usr/lib/gesher/Gesher.App --autostart
+SystemdService=gesher-app.service

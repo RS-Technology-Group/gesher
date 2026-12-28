@@ -51,6 +51,7 @@ Este arquivo resume o andamento do plano. Os critérios de aceite completos cont
 | `chore/release-integrity` | GS-008, sobre a branch anterior | PR #5 em rascunho, checks aprovados |
 | `chore/service-hardening` | GS-009 (isolamento do serviço), sobre a branch anterior | Somente local, sem PR e sem CI |
 | `feat/tray-menu-and-startup` | GS-011, sobre a branch anterior | Somente local, sem PR e sem CI |
+| `feat/notification-click-actions` | GS-012, sobre a branch anterior | Somente local, sem PR e sem CI |
 
 Ordem de merge: #2, #3, #4 e #5.
 

@@ -21,12 +21,21 @@ public sealed class AncsNotificationService
 
     public event Action<AncsNotification>? NotificationAdded;
 
+    /// <summary>One notification was read or dismissed. Losing the connection does not raise it.</summary>
+    public event Action<uint>? NotificationRemoved;
+
     public bool TryAdd(AncsNotification notification)
     {
         ArgumentNullException.ThrowIfNull(notification);
         if (_apps.IsBlocked(notification.AppIdentifier))
         {
             return false;
+        }
+
+        // The iPhone sends the same notification again after a new subscription or a minor update.
+        if (_inbox.Snapshot.Any(item => item.HasSameContent(notification)))
+        {
+            return true;
         }
 
         if (!_inbox.TryAdd(notification))
@@ -48,6 +57,7 @@ public sealed class AncsNotificationService
         _inbox.Remove(uid);
         if (_inbox.Count != before)
         {
+            NotificationRemoved?.Invoke(uid);
             Changed?.Invoke();
         }
     }

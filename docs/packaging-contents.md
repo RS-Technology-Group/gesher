@@ -11,6 +11,7 @@ Decision (Fase 8): **framework-dependent** binaries + Ubuntu `dotnet-runtime-10.
 | `/usr/lib/gesher/scripts/gesher-diagnose.sh` | Safe diagnose (versions/flags/counts) | No |
 | `/usr/lib/systemd/user/gesher.service` | User unit for daemon | Reloaded only |
 | `/usr/lib/systemd/user/gesher-app.service` | Optional background app | Reloaded only |
+| `/usr/share/dbus-1/services/dev.gesher.App.service` | Lets a notification click start the closed app | No |
 | `/usr/share/applications/dev.gesher.App.desktop` | App launcher (`Name=Gesher`, `Icon=gesher`) | No |
 | `/usr/share/icons/hicolor/*/apps/gesher.png` | App icon PNGs 16–512 | No |
 | `/usr/share/icons/hicolor/scalable/apps/gesher.svg` | App icon SVG (monoline 7c) | No |

@@ -7,6 +7,7 @@ public static class AncsEventParser
     public const byte EventAdded = 0;
     public const byte EventModified = 1;
     public const byte EventRemoved = 2;
+    public const byte FlagPreExisting = 1 << 2;
     public const int NotificationSourceLength = 8;
     public const int MaxPayloadBytes = 4096;
     public const byte SeenApp = 1;
