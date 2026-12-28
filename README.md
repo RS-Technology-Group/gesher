@@ -7,8 +7,8 @@ Experimental Bluetooth bridge between one iPhone and a Linux notebook: contacts,
 ## Security (read first)
 
 - One registered phone per notebook (1:1). Other paired phones are ignored.
-- Gesher keeps session data in memory. Bluetooth transfers (MAP and PBAP) use temporary files that may reach disk or survive an interruption.
-- Registration and app preferences persist. Other processes on the session bus can access the daemon. Notification previews may be visible if lock detection fails.
+- Gesher keeps session data in memory. MAP and PBAP require private temporary files on tmpfs in the user runtime directory. Swap, hibernation and interrupted cleanup can leave copies.
+- Registration and app preferences persist. Other processes on the session bus can access the daemon. Gesher hides new previews and call actions if it cannot verify an active, unlocked local desktop. Closing existing previews depends on desktop support.
 - No telemetry. Gesher does not open network sockets for its own features.
 - iPhone permissions are required: **Sync Contacts**, **Show Message Notifications**, **Share System Notifications** (Settings → Bluetooth → this computer).
 - Optional root scripts only configure BlueZ (`configure-adapter-class.sh`, `configure-ancs-ble.sh`). The daemon never elevates.

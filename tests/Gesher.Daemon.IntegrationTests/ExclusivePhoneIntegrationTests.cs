@@ -1,3 +1,7 @@
+using Gesher.Contracts.V1;
+using Gesher.Daemon.DBus;
+using Gesher.Daemon.Session;
+using Tmds.DBus.Protocol;
 using Gesher.Application.Authorization;
 using Gesher.Application.Persistence;
 using Gesher.Application.Calls;
@@ -100,6 +104,62 @@ public sealed class ExclusivePhoneIntegrationTests
 
         Assert.Equal(EnrollmentState.Idle, fixture.Enrollment.State);
         Assert.False(fixture.Session.PhoneConnected);
+    }
+
+    [Fact]
+    public async Task SessionBus_SecondClientCanReadAndClearSyntheticSession()
+    {
+        await using IntegrationFixture fixture = await IntegrationFixture.CreateAsync();
+        SessionController controller = fixture.Controller;
+        controller.Contacts.Book.ReplaceAll([new Contact("Test", ["5550100"])]);
+        SessionStateMapper mapper = new(controller.Enrollment, controller.SessionState,
+            controller.Authorization, controller.Contacts.Book, controller.Messages.Inbox,
+            controller.Notifications, new FixedAdapterClassReader(new Gesher.Core.Adapters.AdapterClass(0)));
+        await using GesherSessionDBusHost host = new(controller, mapper, fixture.Daemon.Address);
+        await host.StartAsync(CancellationToken.None);
+        using DBusConnection client = new(fixture.Daemon.Address);
+        await client.ConnectAsync();
+
+        MessageBuffer Request(string member)
+        {
+            using MessageWriter writer = client.GetMessageWriter();
+            writer.WriteMethodCallHeader(destination: SessionDBusNames.Service, path: SessionDBusNames.Path,
+                @interface: SessionDBusNames.Interface, member: member);
+            return writer.CreateMessage();
+        }
+
+        Assert.Equal(1, await client.CallMethodAsync(Request("GetContactCount"),
+            static (Message message, object? _) => message.GetBodyReader().ReadInt32(), null));
+        await Assert.ThrowsAnyAsync<DBusExceptionBase>(async () =>
+            await client.CallMethodAsync(Request("SendSms")));
+        Assert.True(await client.CallMethodAsync(Request("ClearMemory"),
+            static (Message message, object? _) => message.GetBodyReader().ReadBool(), null));
+        Assert.Empty(controller.ContactsSnapshot);
+    }
+
+    [Fact]
+    public async Task ScreenActivation_ClosesExistingPreviewAndMasksNextOne()
+    {
+        await using IntegrationFixture fixture = await IntegrationFixture.CreateAsync();
+        using DBusConnection desktop = new(fixture.Daemon.Address);
+        await desktop.ConnectAsync();
+        FakeDesktop notifications = new();
+        desktop.AddMethodHandler(notifications);
+        await desktop.RequestNameAsync("org.freedesktop.Notifications", RequestNameOptions.Default);
+        await desktop.RequestNameAsync("org.gnome.ScreenSaver", RequestNameOptions.Default);
+        SessionController session = fixture.Controller;
+        await using Gesher.Daemon.Notifications.FreedesktopNotificationPublisher publisher = new(
+            session.Notifications, session.Calls, session, new FixedScreenLockProbe(false), fixture.Daemon.Address);
+        await publisher.StartAsync(CancellationToken.None);
+        using CancellationTokenSource timeout = new(TimeSpan.FromSeconds(8));
+        Assert.True(session.Notifications.TryAdd(new(11, 0, "test.app", "Title", "Synthetic", DateTimeOffset.UtcNow)));
+        Assert.Contains("Synthetic", (await notifications.Bodies.Reader.ReadAsync(timeout.Token)).Body);
+        FakeDesktop.Lock(desktop);
+        Assert.Equal(123u, await notifications.Closed.Task.WaitAsync(timeout.Token));
+        Assert.True(session.Notifications.TryAdd(new(12, 0, "test.app", "Title", "Private", DateTimeOffset.UtcNow)));
+        var preview = await notifications.Bodies.Reader.ReadAsync(timeout.Token);
+        Assert.DoesNotContain("Title", preview.Summary);
+        Assert.Equal("New notification", preview.Body);
     }
 
     private sealed class IntegrationFixture : IAsyncDisposable

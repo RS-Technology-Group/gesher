@@ -55,7 +55,7 @@ public sealed class Worker : BackgroundService
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "Failed to process device event");
+                _logger.LogError("Failed to process device event ({ErrorType})", ex.GetType().Name);
             }
         }
     }

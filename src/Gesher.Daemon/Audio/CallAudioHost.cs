@@ -61,7 +61,7 @@ public sealed class CallAudioHost
         }
         catch (Exception ex)
         {
-            _logger.LogWarning(ex, "Initial HFP link failed");
+            _logger.LogWarning("Initial HFP link failed ({ErrorType})", ex.GetType().Name);
         }
     }
 
@@ -147,7 +147,7 @@ public sealed class CallAudioHost
             }
             catch (Exception ex)
             {
-                _logger.LogDebug(ex, "HFP session poll failed");
+                _logger.LogDebug("HFP session poll failed ({ErrorType})", ex.GetType().Name);
             }
 
             try
@@ -193,7 +193,7 @@ public sealed class CallAudioHost
         }
         catch (Exception ex)
         {
-            _logger.LogWarning(ex, "Call audio route failed");
+            _logger.LogWarning("Call audio route failed ({ErrorType})", ex.GetType().Name);
         }
     }
 
@@ -314,7 +314,7 @@ public sealed class CallAudioHost
             }
             catch (Exception ex)
             {
-                _logger.LogDebug(ex, "Call audio poll failed");
+                _logger.LogDebug("Call audio poll failed ({ErrorType})", ex.GetType().Name);
             }
 
             try

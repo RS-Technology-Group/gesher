@@ -19,27 +19,17 @@ echo
 echo "--- bluetoothd ---"
 if command -v bluetoothctl >/dev/null 2>&1; then
   bluetoothctl show 2>/dev/null | awk '
-    /Controller/ {print}
-    /Name:/ {print}
-    /Alias:/ {print}
-    /Powered:/ {print}
-    /Discoverable:/ {print}
-    /Class:/ {print}
+    NF == 2 && ($1 == "Powered:" || $1 == "Discoverable:") && $2 ~ /^(yes|no)$/ {print $1, $2}
+    NF == 2 && $1 == "Class:" && $2 ~ /^0x[[:xdigit:]]+$/ && length($2) <= 10 {print $1, $2}
   ' || true
 fi
 
 echo
 echo "--- registered device (flags only) ---"
 python3 - <<'PY' 2>/dev/null || echo "python3/dbus unavailable"
-import json, os, dbus
+import os, dbus
 reg = os.path.expanduser("~/.config/gesher/phone-registration.json")
 print("registration_file:", "present" if os.path.isfile(reg) else "absent")
-if os.path.isfile(reg):
-    try:
-        data = json.load(open(reg, encoding="utf-8"))
-        print("registration_keys:", ",".join(sorted(data.keys())))
-    except Exception:
-        print("registration_keys: unreadable")
 bus = dbus.SystemBus()
 om = dbus.Interface(bus.get_object("org.bluez", "/"), "org.freedesktop.DBus.ObjectManager")
 count = 0
@@ -73,19 +63,18 @@ try:
     # PhoneConnected, WindowSec, AdapterClass, AdapterClassIsComputer,
     # ContactsAuth, MessagesAuth, NotificationsAuth, counts (see GesherSessionDBusHost)
     state = iface.GetState()
-    print("enrollment_state:", str(state[0]))
     print("phone_connected:", bool(state[5]))
     print("window_seconds_remaining:", int(state[6]))
     print("adapter_class:", hex(int(state[7])))
     print("adapter_class_is_computer:", bool(state[8]))
-    print("contacts_auth:", str(state[9]))
-    print("messages_auth:", str(state[10]))
-    print("notifications_auth:", str(state[11]))
+    print("contacts_authorized:", state[9] == "Authorized")
+    print("messages_authorized:", state[10] == "Authorized")
+    print("notifications_authorized:", state[11] == "Authorized")
     print("contact_count:", int(state[12]))
     print("message_count:", int(state[13]))
     print("notification_count:", int(state[14]))
-except Exception as e:
-    print("daemon:", type(e).__name__)
+except Exception:
+    print("daemon: unavailable")
 PY
 
 echo

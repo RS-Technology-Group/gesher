@@ -1,14 +1,17 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-if [[ $# -lt 1 || $# -gt 2 || ! $1 =~ ^([[:xdigit:]]{2}:){5}[[:xdigit:]]{2}$ ]]; then
-  echo "Usage: $0 PHONE_ADDRESS [OUTPUT]" >&2
+if [[ $# != 2 || $1 != --private-debug || ! $2 =~ ^([[:xdigit:]]{2}:){5}[[:xdigit:]]{2}$ ]]; then
+  echo "Usage: $0 --private-debug PHONE_ADDRESS" >&2
+  echo "Private debug captures include device identifiers and may change Bluetooth profiles." >&2
   exit 2
 fi
-ADDR="${1^^}"
+umask 077
+echo "Sensitive local diagnostics enabled. Do not share raw files." >&2
+ADDR="${2^^}"
 DEV_PATH="/org/bluez/hci0/dev_${ADDR//:/_}"
 STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
-OUT="${2:-/tmp/gesher-call-audio-${STAMP}.txt}"
+OUT="$(mktemp -p "${XDG_RUNTIME_DIR:?missing runtime directory}" gesher-call-audio.XXXXXXXX)"
 
 {
   echo "=== gesher call audio capture ${STAMP} ==="
@@ -50,8 +53,5 @@ OUT="${2:-/tmp/gesher-call-audio-${STAMP}.txt}"
     fi
   done < <(wpctl status 2>/dev/null | sed -n 's/^ │ *\([0-9][0-9]*\)\..*/\1/p')
   echo
-  echo "=== GetCallState ==="
-  busctl --user call dev.gesher.Daemon /dev/gesher/Session dev.gesher.Session1 GetCallState 2>/dev/null || true
-} | tee "${OUT}"
-
-echo "wrote ${OUT}"
+} >"${OUT}" 2>&1
+echo "Private report saved in the runtime directory as ${OUT##*/}"

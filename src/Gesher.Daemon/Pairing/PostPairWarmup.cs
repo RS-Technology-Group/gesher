@@ -61,7 +61,7 @@ public sealed class PostPairWarmup : IPostPairWarmup
         }
         catch (Exception ex)
         {
-            _logger.LogInformation(ex, "Post-pair MAP wake #1 failed");
+            _logger.LogInformation("Post-pair MAP wake #1 failed ({ErrorType})", ex.GetType().Name);
         }
 
         try
@@ -71,7 +71,7 @@ public sealed class PostPairWarmup : IPostPairWarmup
         }
         catch (Exception ex)
         {
-            _logger.LogInformation(ex, "Post-pair soft reconnect failed");
+            _logger.LogInformation("Post-pair soft reconnect failed ({ErrorType})", ex.GetType().Name);
         }
 
         await Task.Delay(TimeSpan.FromSeconds(4), cancellationToken);
@@ -84,7 +84,7 @@ public sealed class PostPairWarmup : IPostPairWarmup
         }
         catch (Exception ex)
         {
-            _logger.LogInformation(ex, "Post-pair MAP wake #2 failed");
+            _logger.LogInformation("Post-pair MAP wake #2 failed ({ErrorType})", ex.GetType().Name);
         }
 
         _ = FinishLeAndAncsAsync(deviceId, cancellationToken);
@@ -100,7 +100,7 @@ public sealed class PostPairWarmup : IPostPairWarmup
         }
         catch (Exception ex)
         {
-            _logger.LogInformation(ex, "Post-pair LE bond wait failed");
+            _logger.LogInformation("Post-pair LE bond wait failed ({ErrorType})", ex.GetType().Name);
         }
 
         try
@@ -109,7 +109,7 @@ public sealed class PostPairWarmup : IPostPairWarmup
         }
         catch (Exception ex)
         {
-            _logger.LogInformation(ex, "Post-pair ANCS start deferred");
+            _logger.LogInformation("Post-pair ANCS start deferred ({ErrorType})", ex.GetType().Name);
         }
 
         try
@@ -118,7 +118,7 @@ public sealed class PostPairWarmup : IPostPairWarmup
         }
         catch (Exception ex)
         {
-            _logger.LogInformation(ex, "Post-pair MAP/SMS probe failed");
+            _logger.LogInformation("Post-pair MAP/SMS probe failed ({ErrorType})", ex.GetType().Name);
         }
 
         try
@@ -128,7 +128,7 @@ public sealed class PostPairWarmup : IPostPairWarmup
         }
         catch (Exception ex)
         {
-            _logger.LogInformation(ex, "Post-pair HFP ensure failed");
+            _logger.LogInformation("Post-pair HFP ensure failed ({ErrorType})", ex.GetType().Name);
         }
     }
 
@@ -145,7 +145,7 @@ public sealed class PostPairWarmup : IPostPairWarmup
             }
             catch (Exception ex)
             {
-                _logger.LogInformation(ex, "Post-pair delayed MAP wake failed after {Seconds}s", delaySeconds);
+                _logger.LogInformation("Post-pair delayed MAP wake failed after {Seconds}s ({ErrorType})", delaySeconds, ex.GetType().Name);
             }
         }
     }
