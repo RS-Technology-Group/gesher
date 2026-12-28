@@ -28,7 +28,7 @@ In the interface, use the theme's named styles: `suggested-action` for the main 
 ## Icons
 
 - Use symbolic icons from the Adwaita theme.
-- An iPhone app uses, in order: the image the user chose, the icon of the same app installed on Linux, a category icon, the Gesher icon.
+- An iPhone app uses, in order: the icon of the same app installed on Linux, a category icon, the Gesher icon.
 - Gesher does not ship third-party logos.
 - A button with only an icon needs `A11y.IconButton`, which sets the spoken name and the tooltip.
 

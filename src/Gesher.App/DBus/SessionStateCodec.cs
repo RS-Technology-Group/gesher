@@ -151,7 +151,6 @@ public static class SessionStateCodec
                 reader.ReadString(),
                 reader.ReadString(),
                 reader.ReadString(),
-                reader.ReadString(),
                 reader.ReadBool(),
                 reader.ReadBool(),
                 reader.ReadBool()));

@@ -95,6 +95,7 @@ public sealed class MainWindowController : IAsyncDisposable
     private readonly SettingSwitch _minimizeSwitch;
     private readonly SettingSwitch _autostartSwitch;
     private readonly SettingSwitch _backgroundSwitch;
+    private readonly SettingSwitch _connectionBanners;
     private readonly SettingSwitch _reconnectSwitch;
     private bool _browsingUnregistered;
     private string? _pendingActivation;
@@ -540,13 +541,21 @@ public sealed class MainWindowController : IAsyncDisposable
         _appBanners.Sensitive = _callBanners.Sensitive = false;
         banners.Add(_appBanners);
         banners.Add(_callBanners);
+        _connectionBanners = AddSettingSwitch("settings.connection_banners", null, async enabled =>
+        {
+            if (!await _client.SetConnectionBannersAsync(enabled, CancellationToken.None))
+            {
+                throw new InvalidOperationException();
+            }
+        });
+        banners.Add(_connectionBanners.Row);
         Adw.ActionRow appsRow = Adw.ActionRow.New();
         appsRow.SetTitle(UiText.T("settings.apps"));
         appsRow.SetSubtitle(UiText.T("settings.apps_sub"));
         appsRow.AddSuffix(Gtk.Image.NewFromIconName("go-next-symbolic"));
         appsRow.SetActivatable(true);
         appsRow.OnActivated += (_, _) => new AppSettingsDialog(
-            _client, _window, _settings.IconDirectory, () => _ = ReloadAppsAsync()).Present();
+            _client, _window, () => _ = ReloadAppsAsync()).Present();
         banners.Add(appsRow);
 
         _trayIconSwitch = AddSettingSwitch("settings.tray_icon", "settings.tray_icon_sub", show =>
@@ -2303,6 +2312,15 @@ public sealed class MainWindowController : IAsyncDisposable
 
     private async Task LoadBannersAsync(CancellationToken token)
     {
+        try
+        {
+            _connectionBanners.Load(await _client.GetConnectionBannersAsync(token));
+        }
+        catch (Exception)
+        {
+            _connectionBanners.Disable();
+        }
+
         try
         {
             _savedBanners = await _client.GetDesktopBannersAsync(token);

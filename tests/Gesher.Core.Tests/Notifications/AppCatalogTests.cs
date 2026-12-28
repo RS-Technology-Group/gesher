@@ -68,17 +68,6 @@ public sealed class AppCatalogTests
         Assert.Equal(["net.whatsapp.WhatsApp", "test.app"], catalog.PreferencesSnapshot.Keys.Order());
     }
 
-    [Theory]
-    [InlineData("mail-unread-symbolic", true)]
-    [InlineData("0123456789abcdef0123456789abcdef.png", true)]
-    [InlineData("../../../etc/passwd-symbolic", false)]
-    [InlineData("/etc/passwd", false)]
-    [InlineData("0123456789abcdef0123456789abcde/.png", false)]
-    [InlineData("file:///x.png", false)]
-    [InlineData("", false)]
-    public void IconChoice_RejectsPaths(string value, bool valid) =>
-        Assert.Equal(valid, AppIcons.IsValidChoice(value));
-
     [Fact]
     public void AppName_ParsesSplitAnswerForTheRequestedAppOnly()
     {

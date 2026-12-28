@@ -53,14 +53,4 @@ public static class AppIcons
             AncsCategories.Entertainment => "applications-multimedia-symbolic",
             _ => Fallback
         };
-
-    /// <summary>A symbolic theme icon, or an image the app saved under a random name. Never a path.</summary>
-    public static bool IsValidChoice(string value) =>
-        IsImage(value) ||
-        (value is { Length: <= 64 } && value.EndsWith("-symbolic", StringComparison.Ordinal) &&
-         value.AsSpan().IndexOfAnyExcept("abcdefghijklmnopqrstuvwxyz0123456789-") < 0);
-
-    public static bool IsImage(string value) =>
-        value is { Length: 36 } && value.EndsWith(".png", StringComparison.Ordinal) &&
-        value.AsSpan(0, 32).IndexOfAnyExcept("0123456789abcdef") < 0;
 }

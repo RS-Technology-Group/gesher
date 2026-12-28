@@ -41,8 +41,6 @@ profile gesher.app /usr/lib/gesher/Gesher.App flags=(attach_disconnected,complai
   owner @{HOME}/.config/gesher/** rwk,
   owner @{HOME}/.{local/share/,}icons/{,**} r,
   owner @{HOME}/.cache/{gtk-4.0,mesa_shader_cache,mesa_shader_cache_db}/{,**} rwk,
-  # The picture chosen as an app icon.
-  owner @{HOME}/**.{png,jpg,jpeg,svg,webp,PNG,JPG,JPEG,SVG,WEBP} r,
 
   owner @{run}/user/@{uid}/{bus,wayland-*} rw,
   owner @{run}/user/@{uid}/at-spi/bus* rw,

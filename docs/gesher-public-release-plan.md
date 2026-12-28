@@ -3,9 +3,9 @@
 **Data:** 26/12/2026  
 **Organização:** RS Technology Group LLC  
 **Repositório:** https://github.com/RS-Technology-Group/gesher  
-**Referência da auditoria:** main @ 1dd87a31a3272d140ab603ca2d113cc77a91994c  
+**Referência da auditoria:** main @ 1f63aab (referência equivalente após a limpeza)
 **Estado inicial:** NO-GO, repositório privado  
-**Release existente:** v0.1.0, experimental, .deb amd64 + SHA256SUMS
+**Release existente:** v0.1.0, experimental, anexos retirados na limpeza
 
 ## 1. Instruções ao Codex
 
@@ -48,24 +48,35 @@ Evidências de CI:
 
 P0 = bloqueador de publicação. P1 = tratar antes da decisão de lançamento ou formalizar risco residual. Não são classificações CVSS nem alegação de exploração confirmada.
 
-| ID | Prioridade | Achado | Fase |
-|---|---|---|---|
-| GS-001 | P0 | Identificadores pessoais em código e histórico | 1 + gate final |
-| GS-002 | P0 | Transferências OBEX usam arquivos temporários de conteúdo sensível | 2 |
-| GS-003 | P0 | Verificação de tela bloqueada falha aberta | 2 |
-| GS-004 | P0 | CI, mutação e CodeQL falham; auditoria de dependências pode falhar aberta | 1 |
-| GS-005 | P1 | Diagnóstico e logs podem expor identificadores Bluetooth | 2 |
-| GS-006 | P1 | Limite de confiança do D-Bus de sessão | 2 |
-| GS-007 | P1 | Build e empacotamento têm fragilidades | 3 |
-| GS-008 | P1 | Release experimental sem assinatura e SBOM anexados | 3 |
-| GS-009 | P1 | Hardening e instalação em ambiente limpo pendentes | 3 + 4 |
-| GS-010 | P1 | Proteção de main não habilitada segundo listagem | 5 |
-| GS-011 | P1 | Menu da bandeja e controle da reconexão automática | 3 + 4 |
-| GS-012 | P1 | Abrir o Gesher na tela correspondente ao clicar em uma notificação | 3 + 4 |
-| GS-013 | P1 | Identidade visual, consistência das telas e acessibilidade | 3 + 4 |
-| GS-014 | P1 | Nome e ícone do aplicativo de origem nas notificações | 3 + 4 |
+**Revisão de 27/12/2026** na branch `feat/remove-custom-app-icons`, commit `0d733f5`. Implementado indica código presente na branch. A validação em hardware, a integração na `main` e a autorização de publicação são etapas separadas. Consulte as [evidências e PRs](project-status.md#branches-e-prs).
+
+Atualize a coluna Estado e a lista de cada GS ao concluir uma etapa. Marque somente o que tiver evidência e mantenha os critérios de publicação na seção 5 separados.
+
+| ID | Prioridade | Achado | Fase | Estado |
+|---|---|---|---|---|
+| GS-001 | P0 | Identificadores pessoais em código e histórico | 1 + gate final | Limpeza aplicada, refs internas pendentes |
+| GS-002 | P0 | Transferências OBEX usam arquivos temporários de conteúdo sensível | 2 | Implementado |
+| GS-003 | P0 | Verificação de tela bloqueada falha aberta | 2 | Implementado |
+| GS-004 | P0 | CI, mutação e CodeQL falham; auditoria de dependências pode falhar aberta | 1 | CI corrigido |
+| GS-005 | P1 | Diagnóstico e logs podem expor identificadores Bluetooth | 2 | Implementado |
+| GS-006 | P1 | Limite de confiança do D-Bus de sessão | 2 | Risco aceito |
+| GS-007 | P1 | Build e empacotamento têm fragilidades | 3 | Implementado |
+| GS-008 | P1 | Release experimental sem assinatura e SBOM anexados | 3 | Implementado |
+| GS-009 | P1 | Hardening e instalação em ambiente limpo pendentes | 3 + 4 | Parcial |
+| GS-010 | P1 | Proteção de main não habilitada segundo listagem | 5 | Parcial |
+| GS-011 | P1 | Menu da bandeja e controle da reconexão automática | 3 + 4 | Implementado |
+| GS-012 | P1 | Abrir o Gesher na tela correspondente ao clicar em uma notificação | 3 + 4 | Implementado localmente |
+| GS-013 | P1 | Identidade visual, consistência das telas e acessibilidade | 3 + 4 | Implementado |
+| GS-014 | P1 | Nome e ícone do aplicativo de origem nas notificações | 3 + 4 | Implementado |
 
 ### GS-001: higiene de código e histórico
+
+- [x] Sanitizar a árvore atual.
+- [x] Auditar referências e artefatos e [ensaiar a limpeza](project-status.md#gs-001-limpeza-do-histórico) em cópia isolada.
+- [x] Obter aprovação para a reescrita, verificar backup durável e atualizar branches e tag no mesmo repositório.
+- [x] Retirar o pacote antigo e o checksum correspondente da release privada com autorização.
+- [x] Validar o clone padrão, a tag e as branches. Auditar as refs de PRs separadamente.
+- [ ] Tratar o histórico antigo em `refs/pull/1/head`, o e-mail nos merges de teste dos PRs #2 a #12 e o acesso aos SHAs antigos. Repetir a auditoria antes da publicação.
 
 Evidências: scripts/configure-ancs-ble.sh:49,51; scripts/capture-call-audio.sh:4; scripts/watch-call.sh:5; docs/roadmap.md:94,101,104,109; tests/Gesher.Core.Tests/coverage/gate-.json; alguns fixtures de testes.
 
@@ -80,6 +91,9 @@ Aceite parcial: árvore atual sem identificadores reais conhecidos, testes prese
 
 ### GS-004: pipelines confiáveis
 
+- [x] Executar CI, mutação e CodeQL nos PRs.
+- [ ] Confirmar o upload do CodeQL quando disponível e validar a revisão final integrada.
+
 Evidências: .github/workflows/ci.yml, mutation.yml, codeql.yml, Directory.Build.props, packages.lock.json e scripts/build-deb.sh.
 
 - Investigar alinhamento do RID linux-x64 entre restore, build, test, mutation e publish. Escolher abordagem que preserve as variantes suportadas e reproduzibilidade. Regenerar locks apenas quando necessário, revisar diff e não relaxar locked mode.
@@ -92,6 +106,9 @@ Evidências: .github/workflows/ci.yml, mutation.yml, codeql.yml, Directory.Build
 Aceite: CI e mutação verdes em execução real; auditoria de dependências, secret scan e SBOM executados; CodeQL funcional ou limitação comprovada, documentada e com gate obrigatório antes do lançamento. Não confundir build verde com ausência de vulnerabilidades.
 
 ### GS-002: conteúdo temporário de OBEX
+
+- [x] Limitar temporários OBEX e testar limpeza em ambiente isolado.
+- [ ] Validar MAP e PBAP com telefone e interrupção do serviço.
 
 Evidências: src/Gesher.Bluetooth/Probes/BluezMapClient.cs:86-129 e :294-322; BluezPhonebookClient.cs:61-93. README e SECURITY.md declaram conteúdo exclusivamente em RAM.
 
@@ -106,6 +123,9 @@ Aceite: testes sintéticos demonstram permissões, limpeza e rejeição segura d
 
 ### GS-003: tela bloqueada
 
+- [x] Detectar a sessão gráfica e ocultar prévias em caso de incerteza.
+- [ ] Validar bloqueio e desbloqueio no GNOME com dados sintéticos do telefone.
+
 Evidência: src/Gesher.Daemon/Session/Login1ScreenLockProbe.cs:32-34 retorna false em exceção; FreedesktopNotificationPublisher.cs:163,210,237,270 usa o resultado para decidir o conteúdo apresentado.
 
 - Adotar comportamento fail-closed em estado desconhecido, incluindo ausência de sessão login1, erros D-Bus e timeout.
@@ -117,6 +137,9 @@ Aceite: testes reproduzem falha anterior e confirmam conteúdo ocultado; teste m
 
 ### GS-005: diagnósticos e logs
 
+- [x] Validar os diagnósticos com entradas sintéticas.
+- [ ] Revisar o relatório em uso real com dados de teste.
+
 Evidências: scripts/gesher-diagnose.sh:22-24 imprime Controller, Name e Alias; src/Gesher.Daemon/Audio/HandsfreeCallAudioRouter.cs:47 registra bond key derivada do endereço Bluetooth (BluezCallAudioClient.cs:283-295). Scripts de captura de desenvolvimento escrevem relatórios potencialmente identificáveis em /tmp.
 
 - Redigir identificadores por padrão, não registrar conteúdo de contatos/mensagens/ligação, revisar exceções e logs do journal.
@@ -126,6 +149,8 @@ Evidências: scripts/gesher-diagnose.sh:22-24 imprime Controller, Name e Alias; 
 Aceite: relatório de suporte pode ser compartilhado sem nomes, endereços Bluetooth e conteúdo pessoal; claims do README correspondem ao comportamento.
 
 ### GS-006: fronteira de confiança D-Bus
+
+- [x] Documentar o acesso na sessão e registrar o aceite do proprietário em 27/12/2026.
 
 Evidência: SECURITY.md explicita que processos na mesma sessão podem chamar dev.gesher.Daemon; src/Gesher.Daemon/DBus/GesherSessionDBusHost.cs:333,385,410,418 fornece operações de leitura e controle; sinais são emitidos sem destino específico.
 
@@ -137,6 +162,9 @@ Evidência: SECURITY.md explicita que processos na mesma sessão podem chamar de
 Aceite: threat model e riscos residuais aprovados; testes de acesso e controle com sessão D-Bus isolada; nenhuma promessa de proteção contra outros processos do mesmo usuário sem demonstração.
 
 ### GS-007: build e empacotamento
+
+- [x] Validar o pacote e seu ciclo de instalação em contêiner.
+- [ ] Repetir o ciclo em Ubuntu GNOME limpo com systemd e Bluetooth reais.
 
 Evidências: scripts/build-deb.sh:22-23,43-44,70,87-91; packaging/debian/control, postinst, prerm, postrm.
 
@@ -151,6 +179,9 @@ Aceite: .deb produzido a partir da revisão indicada, metadata correto, checks a
 
 ### GS-008: integridade da release
 
+- [x] Gerar candidata local e testar assinatura com chaves descartáveis.
+- [ ] Executar o workflow na main, verificar e assinar a candidata oficial antes da publicação autorizada.
+
 - Gerar SHA256SUMS para artefatos e SBOM CycloneDX do App e Daemon.
 - Definir assinatura de tags e artefatos, workflow de release e instrução para verificar a assinatura com chave pública confiável.
 - Não criar ou solicitar chaves privadas do Rodrigo; instruir o proprietário a configurar assinatura com ambiente autorizado.
@@ -159,6 +190,9 @@ Aceite: .deb produzido a partir da revisão indicada, metadata correto, checks a
 Aceite: release candidata verificável, SBOM anexável, documentação de verificação e proveniência; publicação depende de aceite do Rodrigo.
 
 ### GS-009: operação Linux e hardening
+
+- [x] Testar o serviço em VM e distribuir o perfil do daemon em enforce.
+- [ ] Repetir o fluxo com telefone real, segundo aparelho, beta e revisão externa.
 
 Evidências: packaging/systemd/gesher.service, gesher-app.service; packaging/apparmor/gesher.app e gesher.daemon em complain; docs/vm-smoke.md e hardware-security-checklist.md.
 
@@ -173,6 +207,9 @@ Aceite: smoke em Ubuntu limpo e checklist de segurança executados; limites conh
 
 ### GS-010: governança
 
+- [x] Criar formulários e política de governança.
+- [ ] Confirmar o canal privado e aplicar as regras autorizadas da main quando disponíveis.
+
 - Confirmar configurações de proteção de main com proprietário, considerando limitações do plano privado.
 - Propor PR obrigatório, checks necessários, bloqueio de force push e exclusão e revisão apropriada à equipe.
 - Preparar templates de bug e feature sem coleta de informação pessoal, canal privado de vulnerabilidades e instruções de contribuição.
@@ -181,6 +218,9 @@ Aceite: smoke em Ubuntu limpo e checklist de segurança executados; limites conh
 Aceite: política registrada, configurações verificadas e autorizadas pelo proprietário.
 
 ### GS-011: menu da bandeja e reconexão automática
+
+- [x] Verificar menu e inicialização em VM e reconexão simulada.
+- [ ] Validar reconexão e saída no desktop com telefone real.
 
 O ícone atual encaminha inclusive `ContextMenu` para `OpenRequested`. Implementar um menu nativo via DBusMenu no Ubuntu GNOME e manter o inglês como idioma base em `src/Gesher.App/Localization/Catalogs.cs`. Reutilizar os textos existentes e manter o português sincronizado.
 
@@ -210,6 +250,10 @@ Validar em Ubuntu GNOME com AppIndicator e sem bandeja disponível. Cobrir com t
 
 ### GS-012: Notification Click Actions & Deep Linking
 
+- [x] Implementar ativação por clique em avisos de aplicativos e chamadas.
+- [x] Ligar os avisos opcionais de conexão e perda de conexão à abertura de Status e cobrir o fluxo com teste em D-Bus isolado.
+- [ ] Validar no GNOME real a abertura de Status com a janela aberta, minimizada e fechada, o bloqueio da tela e a retirada de avisos pelo iPhone.
+
 Ao clicar no corpo de uma notificação do Linux, abrir o Gesher na tela correspondente. Restaurar a janela existente quando estiver minimizada e iniciar uma única instância se o aplicativo estiver fechado.
 
 | Notificação | Destino do clique |
@@ -229,6 +273,9 @@ Validar o roteamento com testes automatizados e no Ubuntu GNOME. Cobrir janela a
 
 ### GS-013: Visual Identity, UI Consistency & Accessibility
 
+- [x] Registrar diretrizes e executar parte do roteiro de acessibilidade na VM.
+- [ ] Concluir os cenários de tela, escalas, idiomas e Orca listados em [a11y-manual.md](a11y-manual.md).
+
 Preservar a [marca 7c](../branding/README.md) e os componentes nativos do GTK4 e da Libadwaita. A validação final da bandeja e das notificações depende do GS-011 e do GS-012.
 
 - Registrar em `docs/design-system.md` as diretrizes de uso da marca, cores, ícones, tipografia, espaçamento e hierarquia visual.
@@ -241,11 +288,14 @@ Para o aceite, registrar os resultados no GNOME em temas claro e escuro, com jan
 
 ### GS-014: Smart Notification Identity & Presentation
 
+- [x] Resolver nomes via ANCS, usar ícones locais e persistir preferências.
+- [ ] Confirmar OneFootball, nomes duplicados, ícones e limpeza dos avisos no GNOME com telefone.
+
 Mostrar o mesmo nome e ícone do aplicativo de origem nos banners do GNOME e na aba Notifications do Gesher. Distinguir o nome do aplicativo, o título da notificação e a prévia da mensagem, respeitando o layout do desktop.
 
 - Priorizar o nome escolhido pelo usuário. Na ausência de personalização, consultar o nome de exibição pelo comando ANCS `Get App Attributes` e recorrer ao catálogo local se a consulta falhar. Confirmar o identificador do OneFootball antes de associar o nome exibido como `iLiga` a esse aplicativo.
-- Priorizar o ícone escolhido pelo usuário. Depois, procurar no tema do Linux e no catálogo local de ícones com licença compatível. Se nenhum estiver disponível, usar um ícone de categoria ou o do Gesher.
-- Em **Settings → Notifications → Applications**, oferecer **Edit display name**, **Change icon**, **Show desktop notifications**, **Show notification preview** e **Mute notifications**. Persistir as preferências por identificador do aplicativo e manter as traduções em português.
+- Não oferecer troca manual de ícone, nem buscar ícones na internet (decisões do proprietário em 27/12/2026). Procurar no tema do Linux e no catálogo local de ícones com licença compatível. Se nenhum estiver disponível, usar um ícone de categoria ou o do Gesher.
+- Em **Settings → Notifications → Applications**, oferecer **Edit display name**, **Show desktop notifications**, **Show notification preview** e **Mute notifications**. Persistir as preferências por identificador do aplicativo e manter as traduções em português.
 - Funcionar offline, sem APIs externas, downloads automáticos ou telemetria. Respeitar as restrições de tela bloqueada do GS-003 e as preferências globais de banners.
 - Manter o agrupamento e o destino do clique (GS-012) vinculados ao identificador original, mesmo após personalização. Seguir as diretrizes visuais do GS-013.
 

@@ -5,23 +5,21 @@ using Gesher.Contracts.V1;
 
 namespace Gesher.App.Ui;
 
-/// <summary>Name, icon and banner choices for each iPhone app.</summary>
+/// <summary>Name and banner choices for each iPhone app.</summary>
 internal sealed class AppSettingsDialog
 {
     private readonly SessionDBusClient _client;
     private readonly Gtk.Window _parent;
-    private readonly string _iconDirectory;
     private readonly Action _changed;
     private readonly Adw.Dialog _dialog = Adw.Dialog.New();
     private readonly Adw.NavigationView _navigation = Adw.NavigationView.New();
     private readonly Adw.ToastOverlay _toasts = Adw.ToastOverlay.New();
     private readonly Adw.Bin _listContent = Adw.Bin.New();
 
-    public AppSettingsDialog(SessionDBusClient client, Gtk.Window parent, string iconDirectory, Action changed)
+    public AppSettingsDialog(SessionDBusClient client, Gtk.Window parent, Action changed)
     {
         _client = client;
         _parent = parent;
-        _iconDirectory = iconDirectory;
         _changed = changed;
         _navigation.Add(CreatePage(UiText.T("apps.title"), _listContent));
         _navigation.OnPopped += (_, _) => _ = LoadListAsync();
@@ -107,7 +105,6 @@ internal sealed class AppSettingsDialog
         AppPreferencesDto current = app;
         SettingSwitch? banners = null;
         SettingSwitch? preview = null;
-        Gtk.Image icon = AppIconImage.Create(app.Icon);
 
         Adw.EntryRow name = Adw.EntryRow.New();
         name.SetTitle(UiText.T("apps.name"));
@@ -115,18 +112,9 @@ internal sealed class AppSettingsDialog
         name.SetShowApplyButton(true);
         name.OnApply += (_, _) => _ = SaveAsync(current with { CustomName = name.GetText() });
 
-        Adw.ActionRow iconRow = Adw.ActionRow.New();
-        iconRow.SetTitle(UiText.T("apps.icon"));
-        iconRow.AddPrefix(icon);
-        iconRow.AddSuffix(Gtk.Image.NewFromIconName("go-next-symbolic"));
-        iconRow.SetActivatable(true);
-        iconRow.OnActivated += (_, _) => _navigation.Push(CreateIconPage(
-            choice => SaveAsync(current with { CustomIcon = choice })));
-
         Adw.PreferencesGroup look = Adw.PreferencesGroup.New();
         look.SetDescription(UiText.T("apps.name_desc"));
         look.Add(name);
-        look.Add(iconRow);
 
         banners = Switch("apps.banners", "apps.banners_sub", on => Require(current with { ShowBanners = on }));
         preview = Switch("apps.preview", "apps.preview_sub", on => Require(current with { ShowPreview = on }));
@@ -170,15 +158,9 @@ internal sealed class AppSettingsDialog
 
         async Task SaveAsync(AppPreferencesDto next)
         {
-            string previousImage = current.CustomIcon;
             try
             {
                 await Require(next);
-                if (previousImage != next.CustomIcon && previousImage.EndsWith(".png", StringComparison.Ordinal))
-                {
-                    File.Delete(Path.Combine(_iconDirectory, Path.GetFileName(previousImage)));
-                }
-
                 Toast("apps.saved");
             }
             catch (Exception)
@@ -193,7 +175,6 @@ internal sealed class AppSettingsDialog
             IReadOnlyList<AppPreferencesDto> apps = await _client.GetAppPreferencesAsync(CancellationToken.None);
             current = apps.FirstOrDefault(item =>
                 string.Equals(item.AppIdentifier, app.AppIdentifier, StringComparison.OrdinalIgnoreCase)) ?? current;
-            AppIconImage.Set(icon, current.Icon);
             UpdateAvailability();
         }
 
@@ -201,86 +182,6 @@ internal sealed class AppSettingsDialog
         {
             banners!.Available = !current.Muted;
             preview!.Available = !current.Muted && current.ShowBanners;
-        }
-    }
-
-    private Adw.NavigationPage CreateIconPage(Func<string, Task> choose)
-    {
-        Gtk.FlowBox grid = Gtk.FlowBox.New();
-        grid.SetSelectionMode(Gtk.SelectionMode.None);
-        grid.SetMaxChildrenPerLine(4);
-        grid.SetMinChildrenPerLine(4);
-        grid.SetHomogeneous(true);
-        foreach ((string icon, string label) in AppIconImage.Choices)
-        {
-            Gtk.Button button = Gtk.Button.New();
-            button.SetChild(AppIconImage.Create(icon));
-            button.AddCssClass("flat");
-            A11y.Name(button, UiText.T(label));
-            button.OnClicked += (_, _) => Finish(icon);
-            grid.Append(button);
-        }
-
-        Adw.PreferencesGroup icons = Adw.PreferencesGroup.New();
-        icons.Add(grid);
-
-        Adw.ActionRow automatic = Adw.ActionRow.New();
-        automatic.SetTitle(UiText.T("apps.icon_auto"));
-        automatic.SetSubtitle(UiText.T("apps.icon_auto_sub"));
-        automatic.SetActivatable(true);
-        automatic.OnActivated += (_, _) => Finish(string.Empty);
-
-        Adw.ActionRow image = Adw.ActionRow.New();
-        image.SetTitle(UiText.T("apps.icon_file"));
-        image.SetActivatable(true);
-        image.OnActivated += (_, _) => _ = PickImageAsync();
-
-        Adw.PreferencesGroup other = Adw.PreferencesGroup.New();
-        other.Add(automatic);
-        other.Add(image);
-
-        Adw.PreferencesPage page = Adw.PreferencesPage.New();
-        page.Add(other);
-        page.Add(icons);
-        return CreatePage(UiText.T("apps.icon"), page);
-
-        void Finish(string choice)
-        {
-            _navigation.Pop();
-            _ = choose(choice);
-        }
-
-        async Task PickImageAsync()
-        {
-            Gtk.FileFilter filter = Gtk.FileFilter.New();
-            filter.AddPixbufFormats();
-            filter.SetName(UiText.T("apps.icon_images"));
-            Gtk.FileDialog dialog = Gtk.FileDialog.New();
-            dialog.SetTitle(UiText.T("apps.icon_file"));
-            dialog.SetDefaultFilter(filter);
-            string? path;
-            try
-            {
-                path = (await dialog.OpenAsync(_parent))?.GetPath();
-            }
-            catch (Exception)
-            {
-                return; // Closing the file dialog reports an error.
-            }
-
-            if (path is null)
-            {
-                return;
-            }
-
-            try
-            {
-                Finish(AppIconImage.Import(path, _iconDirectory));
-            }
-            catch (Exception)
-            {
-                Toast("apps.icon_error");
-            }
         }
     }
 

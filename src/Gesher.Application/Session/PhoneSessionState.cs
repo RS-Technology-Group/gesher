@@ -1,5 +1,7 @@
 namespace Gesher.Application.Session;
 
+public enum PhoneLinkChange { Connected, Disconnected, Reset }
+
 public sealed class PhoneSessionState
 {
     private bool _phoneConnected;
@@ -14,6 +16,9 @@ public sealed class PhoneSessionState
 
     public event Action? Changed;
 
+    // A reset cancels pending link notifications even if the phone was already offline.
+    public event Action<PhoneLinkChange>? LinkChanged;
+
     public void SetConnected(bool connected)
     {
         if (_phoneConnected == connected)
@@ -27,6 +32,7 @@ public sealed class PhoneSessionState
             _userSuspended = false;
         }
 
+        LinkChanged?.Invoke(connected ? PhoneLinkChange.Connected : PhoneLinkChange.Disconnected);
         Changed?.Invoke();
     }
 
@@ -45,6 +51,7 @@ public sealed class PhoneSessionState
             changed = true;
         }
 
+        LinkChanged?.Invoke(PhoneLinkChange.Reset);
         if (changed)
         {
             Changed?.Invoke();
@@ -64,13 +71,13 @@ public sealed class PhoneSessionState
 
     public void Clear()
     {
-        if (!_phoneConnected && !_userSuspended)
-        {
-            return;
-        }
-
+        bool changed = _phoneConnected || _userSuspended;
         _phoneConnected = false;
         _userSuspended = false;
-        Changed?.Invoke();
+        LinkChanged?.Invoke(PhoneLinkChange.Reset);
+        if (changed)
+        {
+            Changed?.Invoke();
+        }
     }
 }

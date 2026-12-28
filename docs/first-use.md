@@ -32,4 +32,10 @@ Without a toggle, that resource stays unauthorized or empty. Gesher never flips 
 - With the phone away or Bluetooth off: **Disconnected** and services **Unavailable** (not “needs authorization”).
 - Send a test notification to the iPhone; it should appear in Gesher and (when unlocked) as a GNOME banner.
 
+## Connection notifications
+
+Turn on **Settings → Desktop banners → Show connection notifications** to get a desktop banner when the iPhone connects or the link drops. This setting is off by default and independent of app and call banners. Click a banner to open **Status**.
+
+Gesher waits for the connection state to remain stable for three seconds. Disconnecting manually or forgetting the phone stays silent. Gesher skips these banners while the screen is locked or the lock state is uncertain.
+
 If something fails, run `gesher-diagnose.sh` and read [troubleshooting.md](troubleshooting.md).

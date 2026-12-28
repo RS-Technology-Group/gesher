@@ -2,7 +2,7 @@
 
 **Atualizado em:** 27/12/2026  
 **Decisão de publicação:** NO-GO. O repositório deve continuar privado.  
-**Versão publicada:** v0.1.0, experimental, somente no repositório privado  
+**Versão publicada:** v0.1.0, experimental e privada, sem anexos
 **Plano de referência:** [gesher-public-release-plan.md](gesher-public-release-plan.md)
 
 Este arquivo resume o andamento do plano. Os critérios de aceite completos continuam no plano.
@@ -11,19 +11,19 @@ Este arquivo resume o andamento do plano. Os critérios de aceite completos cont
 
 | Fase | Estado | Próxima ação |
 |---|---|---|
-| 1. Higiene e CI | Concluída, exceto o histórico do GS-001 | Nenhuma no momento |
+| 1. Higiene e CI | GS-001 em andamento | Tratar as refs internas do GitHub |
 | 2. Privacidade e segurança | Código pronto, risco do GS-006 aceito, validação pendente | Testar em desktop e telefone reais com dados sintéticos |
 | 3. Distribuição | GS-007 e GS-008 implementados em PRs | Testar o serviço com AppArmor bloqueando e telefone real (GS-009) |
-| 4. Testes e beta | Não iniciada | Smoke em VM Ubuntu limpa |
+| 4. Testes e beta | Validação parcial em VM e no desktop | Completar o fluxo com telefone e iniciar o beta |
 | 5. GO/NO-GO | Não iniciada | Depende das fases anteriores |
 
 ## Achados
 
 | ID | Prioridade | Estado | O que falta |
 |---|---|---|---|
-| GS-001 | P0 | Adiado por decisão do proprietário | Limpar o histórico Git e o pacote da v0.1.0 |
+| GS-001 | P0 | [Limpeza aplicada](#gs-001-limpeza-do-histórico) | Verificar referências internas, autor dos merges de teste e acesso aos commits antigos |
 | GS-002 | P0 | Código pronto | Validar MAP e PBAP reais e a limpeza após interrupção |
-| GS-003 | P0 | Código pronto, detecção da sessão corrigida | Validar com mensagens reais no GNOME, com a tela bloqueada e desbloqueada |
+| GS-003 | P0 | Código pronto, detecção da sessão corrigida | Validar com mensagens sintéticas do telefone no GNOME, com a tela bloqueada e desbloqueada |
 | GS-004 | P0 | Correções concluídas | Confirmar o upload do CodeQL quando code scanning estiver disponível |
 | GS-005 | P1 | Código pronto | Conferir o relatório de suporte em uso real |
 | GS-006 | P1 | Risco aceito pelo proprietário em 27/12/2026 | Nada. SMS e chamadas ficam sem confirmação |
@@ -32,14 +32,14 @@ Este arquivo resume o andamento do plano. Os critérios de aceite completos cont
 | GS-009 | P1 | Parcial. AppArmor do serviço em enforce no PR #11 | Testar com telefone, inclusive SMS e chamada, segundo telefone, beta e revisão externa |
 | GS-010 | P1 | Modelos e [política](governance.md) prontos no PR #12 | O proprietário precisa ativar as regras da `main` quando o plano do GitHub permitir |
 | GS-011 | P1 | Implementado no PR #7 | Testar [menu da bandeja, início automático e reconexão](gesher-public-release-plan.md#gs-011-menu-da-bandeja-e-reconexão-automática) no desktop real com telefone |
-| GS-012 | P1 | Implementado no PR #8. Clique confirmado com telefone real | Testar no desktop real a [abertura pelo clique](gesher-public-release-plan.md#gs-012-notification-click-actions--deep-linking) com a tela bloqueada e o fechamento do aviso pelo iPhone |
+| GS-012 | P1 | PR #8 e complemento local para abrir Status pelos avisos de conexão | Testar no desktop real os avisos de conexão e a [abertura pelo clique](gesher-public-release-plan.md#gs-012-notification-click-actions--deep-linking) com a tela bloqueada e o fechamento do aviso pelo iPhone |
 | GS-013 | P1 | Implementado no PR #10 | Conferir [telas e acessibilidade](a11y-manual.md) em uma tela real e ouvir o Orca |
-| GS-014 | P1 | Implementado no PR #9 | Testar [nomes e ícones](gesher-public-release-plan.md#gs-014-smart-notification-identity--presentation) e **Limpar tudo** com telefone real |
+| GS-014 | P1 | Implementado no PR #9 | Sem troca manual de ícone e sem busca na internet, por decisão do proprietário. Testar [nomes e ícones](gesher-public-release-plan.md#gs-014-smart-notification-identity--presentation) e **Limpar tudo** com telefone real |
 
 ## Decisões e restrições
 
-- **GS-001:** a árvore atual foi sanitizada, mas commits anteriores à Fase 1 e o pacote da v0.1.0 ainda contêm identificadores pessoais. A limpeza foi ensaiada em uma cópia local e não foi aplicada. O proprietário não quer criar outro repositório.
-- **Visibilidade:** o GS-001 bloqueia a publicação. A limpeza no repositório atual exige force push e a remoção, pelo suporte do GitHub, dos commits mantidos pelos PRs.
+- **GS-001:** histórico reescrito no mesmo repositório privado. A release v0.1.0 permanece sem pacote e sem checksum. Descontinuar clones antigos para evitar reintroduzir dados.
+- **Visibilidade:** o GS-001 bloqueia a publicação. Reescrever branches e tag não elimina as referências internas de PRs. O [GitHub avalia a elegibilidade de pedidos de remoção](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/removing-sensitive-data-from-a-repository).
 - **.NET:** o build usa o SDK 11.0.101, fixado em `global.json`. O Gesher continua no .NET 10 porque o Ubuntu 26.04 não oferece o runtime 11 em seus repositórios.
 - **Proteção da `main`:** indisponível para este repositório privado no plano atual do GitHub. Ela controla alterações, não a leitura do histórico.
 
@@ -55,10 +55,11 @@ Este arquivo resume o andamento do plano. Os critérios de aceite completos cont
 | `chore/service-hardening` | GS-009 (isolamento do serviço), sobre a branch anterior | PR #6 em rascunho, checks aprovados |
 | `feat/tray-menu-and-startup` | GS-011, sobre a branch anterior | PR #7 em rascunho, checks aprovados |
 | `feat/notification-click-actions` | GS-012, sobre a branch anterior | PR #8 em rascunho, checks aprovados |
-| `feat/notification-identity` | GS-014, sobre a branch anterior | PR #9 em rascunho |
-| `feat/visual-identity-accessibility` | GS-013, sobre a branch anterior | PR #10 em rascunho |
-| `feat/apparmor-enforce` | GS-009 (AppArmor), sobre a branch anterior | PR #11 em rascunho |
-| `chore/project-governance` | GS-010, sobre a branch anterior | PR #12 em rascunho |
+| `feat/notification-identity` | GS-014, sobre a branch anterior | PR #9 em rascunho, checks aprovados |
+| `feat/visual-identity-accessibility` | GS-013, sobre a branch anterior | PR #10 em rascunho, checks aprovados |
+| `feat/apparmor-enforce` | GS-009 (AppArmor), sobre a branch anterior | PR #11 em rascunho, checks aprovados |
+| `chore/project-governance` | GS-010, sobre a branch anterior | PR #12 em rascunho, checks aprovados |
+| `feat/remove-custom-app-icons` | Remove a troca manual de ícone do GS-014, sobre a branch anterior | PR #13 em rascunho, checks aprovados |
 
 Ordem de merge: #2 a #12, em sequência.
 
@@ -75,9 +76,9 @@ Mudanças da branch `feat/messages-and-desktop-banners`:
 | Verificação | Resultado | Escopo |
 |---|---|---|
 | Restore em locked mode e build Release | Aprovados, sem avisos | Branch `chore/release-integrity` |
-| Testes automatizados | 288 aprovados | Branch `feat/visual-identity-accessibility` |
-| Teste de privacidade dos diagnósticos | Aprovado | Branch `chore/release-integrity` |
-| CI, mutação e CodeQL | Aprovados | PRs #2 a #8 |
+| Testes automatizados | 283 aprovados | Árvore local com o complemento do GS-012 |
+| Teste de privacidade dos diagnósticos | Aprovado | Commit `56119a9` |
+| CI, mutação e CodeQL | Aprovados, inclusive após a reescrita do histórico | PRs #2 a #12 |
 | Perfil AppArmor do app em enforce | Telas principais, Aplicativos e bandeja sem recusas. O pacote mantém este perfil só registrando | GNOME em VM, telefone simulado |
 | Telas, temas, escalas, teclado e Orca | Aprovados, com as exceções listadas no [roteiro](a11y-manual.md) | GNOME em VM, dados sintéticos |
 | Serviço e AppArmor em enforce | Aprovados: primeira execução, janela de pareamento e bloqueio de arquivos pessoais | VM Ubuntu 26.04 Server com adaptador virtual, sem telefone e sem GNOME |
@@ -89,6 +90,40 @@ Mudanças da branch `feat/messages-and-desktop-banners`:
 | Candidata completa (`.deb`, SBOM, checksums) | Arquivos idênticos em dois diretórios; SBOM confere com as bibliotecas do pacote | Mesmo commit e mesma máquina |
 | Assinatura e verificação | Aprovadas, com rejeição de arquivo alterado, extra, chave errada e chave expirada | Chaves descartáveis de teste |
 | Interface, telefone e desktop reais | Parcial: conexão, avisos sem repetição e clique que abre o Gesher | Desktop do proprietário, antes do GS-013 e do AppArmor em enforce |
+
+### GS-001: limpeza do histórico
+
+Auditoria de 27/12/2026 antes da reescrita, em cópia completa e privada. O remoto tinha 13 branches, uma tag anotada e 23 referências de 12 PRs. A branch de trabalho acrescentava três commits locais. A consulta encontrou zero forks naquele momento.
+
+| Escopo | Evidência |
+|---|---|
+| Git original | 60 commits de branches e tag, mais 11 merges de teste do GitHub. Quatro commits continham identificadores de dispositivo e caminhos locais. O e-mail pessoal aparecia nos metadados dos 60 commits e da tag. |
+| Scanner | Gitleaks 8.24.3 com checksum do CI conferido. `gitleaks git --redact=100 --log-opts=--all` e `gitleaks dir --redact=100` sem detecções na cópia de auditoria. A busca separada por dados pessoais encontrou os itens acima. |
+| GitHub | Busca pelos padrões conhecidos nas descrições de PRs, comentários e notas da release sem correspondência. Nos 59 artefatos ativos, os caminhos detectados nos 28 relatórios de mutação eram do runner. Nos logs das 108 execuções verificadas não houve correspondência com os identificadores pesquisados. |
+| Release privada | SHA256SUMS conferido. O pacote antigo incluía o identificador Bluetooth em um script e caminhos pessoais em 12 arquivos. Os dois anexos foram retirados após o backup. |
+| Cópia sanitizada | Reaplicadas as correções de arquivos da Fase 1 nos commits antigos e substituído o e-mail pessoal pelo noreply confirmado do autor, inclusive na tag. Mantidos 60 commits, sete merges e árvores idênticas nas pontas das 14 branches. `git fsck --full`, Gitleaks no histórico e busca específica sem achados. |
+| Testes na cópia | Restore bloqueado, build Release e 283 testes aprovados na branch atual. Na tag sanitizada, o restore padrão falhou com NU1004. Com `RuntimeIdentifiers=linux-x64` fornecido externamente só aos seis projetos de produção, passaram 210 testes sem alterar os lockfiles. |
+
+**Aplicação em 27/12/2026**
+
+- Backup privado fora do repositório com bundles, mapa de referências, patch local, dados da release, anexos e checksums. A restauração de ensaio confirmou as mesmas referências e 71 commits, incluindo merges de teste.
+- Atualizadas atomicamente as 13 branches remotas e a tag anotada `v0.1.0`, com verificação dos SHAs de origem. As 14 branches locais preservaram o conteúdo e os três commits exclusivos permaneceram locais. E-mail noreply configurado neste clone. As duas assinaturas de merge antigas não foram preservadas.
+- Clone padrão com 57 commits e cópia local com 60. Nenhum SHA de commit antigo no clone padrão. Verificação de integridade, Gitleaks e busca pelos identificadores conhecidos sem achados nas branches e na tag. Build Release local sem erros ou avisos e 283 testes aprovados em `0d733f5`.
+- A auditoria separada das 23 refs de PRs encontrou sete commits antigos acessíveis por `refs/pull/1/head`. O acesso por SHA antigo também foi confirmado. Os PRs #2 a #12 continuam abertos em rascunho, sem conflitos, mas os 11 novos commits de merge de teste gerados pelo GitHub ainda indicam o e-mail pessoal na autoria.
+- Próximas ações: conferir a privacidade de e-mail da conta, solicitar avaliação do suporte e revalidar todas as refs e caches. Rascunho privado preparado, sem envio. Manter NO-GO até resolução ou decisão explícita sobre o risco residual.
+- Reversão somente em caso de necessidade. Restaurar o bundle em cópia isolada, conferir os SHAs e obter autorização antes de restaurar refs ou anexos. Isso reintroduz os dados originais.
+
+### Validação local do commit `56119a9`
+
+Em 27/12/2026, `dotnet restore Gesher.slnx --locked-mode`, `dotnet build Gesher.slnx -c Release --no-restore` e `dotnet test Gesher.slnx -c Release --no-build` passaram. Foram 281 testes sem falhas ou exclusões. O comando `dotnet test tests/Gesher.Core.Tests -c Release --no-restore -p:CoverageGate=true` registrou 99,48% de linhas e 96,22% de ramificações no Core.
+
+Passaram também `bash tests/scripts/diagnostic-privacy.sh` e `apparmor_parser -Q -K packaging/apparmor/gesher.{app,daemon}`. O parser verifica os perfis sem carregá-los. Os resultados de VM, empacotamento e telefone acima são de execuções anteriores.
+
+### Validação local do complemento do GS-012
+
+O build Release sem restore passou sem avisos. A suíte completa com `dotnet test Gesher.slnx -c Release --no-build` passou com 283 testes. Em D-Bus isolado, os dois novos testes verificaram a preferência persistente, a compatibilidade com as opções anteriores, os cliques para Status, a supressão de oscilações, as ações manuais e o bloqueio simulado. Falta repetir no GNOME com o telefone real.
+
+O caso específico de OneFootball do GS-014 também permanece sem confirmação.
 
 ## Pendências da Fase 3
 
@@ -126,4 +161,4 @@ Mudanças da branch `feat/messages-and-desktop-banners`:
 2. Testar a interface do PR #3 em desktop e telefone reais.
 3. Testar com telefone real o pacote que inclui GS-009, GS-013 e GS-014.
 4. Executar o smoke em VM limpa e o beta fechado.
-5. Retomar o GS-001 antes de qualquer mudança de visibilidade.
+5. Concluir a verificação do GS-001 antes de qualquer mudança de visibilidade.

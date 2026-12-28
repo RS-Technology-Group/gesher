@@ -18,6 +18,8 @@ public sealed class BannerTextTests
         try
         {
             BannerText.UseCulture(CultureInfo.GetCultureInfo("pt-BR"));
+            Assert.Equal("iPhone conectado", BannerText.Connected);
+            Assert.Equal("iPhone desconectado", BannerText.Disconnected);
             Assert.Equal("Chamada perdida", CallBannerCopy.Body(CallPhase.Missed));
             Assert.Equal(["answer", "Atender", "reject", "Recusar"], CallBannerCopy.Actions(CallPhase.Ringing));
             Assert.Equal("Ana (2 novas)", AppNotificationCoalescer.FormatLatest(2, "App", "Ana", "Oi").Summary);

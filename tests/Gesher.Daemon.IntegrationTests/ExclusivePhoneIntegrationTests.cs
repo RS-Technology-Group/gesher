@@ -211,7 +211,7 @@ public sealed class ExclusivePhoneIntegrationTests
             await publisher.StartAsync(CancellationToken.None);
             using CancellationTokenSource timeout = new(TimeSpan.FromSeconds(8));
 
-            await session.SetDesktopBannersAsync(new(true, false), timeout.Token);
+            await session.SetDesktopBannersAsync(true, false, timeout.Token);
             AppCatalog restored = new();
             await new FileAppCatalogStore(path).LoadIntoAsync(restored, timeout.Token);
             Assert.Equal(new DesktopBanners(true, false), restored.Banners);
@@ -219,7 +219,7 @@ public sealed class ExclusivePhoneIntegrationTests
             Assert.False(notifications.Bodies.Reader.TryRead(out _));
             Assert.True(session.Notifications.TryAdd(new(1, 0, "test.app", "Test", "Visible", DateTimeOffset.UtcNow)));
             Assert.Contains("Visible", (await notifications.Bodies.Reader.ReadAsync(timeout.Token)).Body);
-            await session.SetDesktopBannersAsync(new(false, false), timeout.Token);
+            await session.SetDesktopBannersAsync(false, false, timeout.Token);
             Assert.Equal(123u, await notifications.Closed.Task.WaitAsync(timeout.Token));
             Assert.True(session.Notifications.TryAdd(new(2, 0, "test.app", "Test", "Silent", DateTimeOffset.UtcNow)));
             Assert.Equal(2, session.NotificationCount);
@@ -229,6 +229,119 @@ public sealed class ExclusivePhoneIntegrationTests
         {
             root.Delete(recursive: true);
         }
+    }
+
+    [Fact]
+    public async Task ConnectionBanners_DefaultOffAndPersistAcrossLegacyBannerUpdates()
+    {
+        DirectoryInfo root = Directory.CreateTempSubdirectory();
+        try
+        {
+            string path = Path.Combine(root.FullName, "catalog.json");
+            await using IntegrationFixture fixture = await IntegrationFixture.CreateAsync(catalogPath: path);
+            SessionController session = fixture.Controller;
+            SessionStateMapper mapper = new(session.Enrollment, session.SessionState,
+                session.Authorization, session.Contacts.Book, session.Messages.Inbox,
+                session.Notifications, new FixedAdapterClassReader(new Gesher.Core.Adapters.AdapterClass(0)));
+            await using GesherSessionDBusHost host = new(session, mapper, fixture.Daemon.Address);
+            await host.StartAsync(CancellationToken.None);
+            using DBusConnection client = new(fixture.Daemon.Address);
+            await client.ConnectAsync();
+
+            Task<bool> CallAsync(string method, params bool[] args)
+            {
+                using MessageWriter writer = client.GetMessageWriter();
+                writer.WriteMethodCallHeader(destination: SessionDBusNames.Service, path: SessionDBusNames.Path,
+                    @interface: SessionDBusNames.Interface, member: method, signature: new string('b', args.Length));
+                foreach (bool value in args)
+                {
+                    writer.WriteBool(value);
+                }
+
+                return client.CallMethodAsync(writer.CreateMessage(),
+                    static (Message message, object? _) => message.GetBodyReader().ReadBool(), null);
+            }
+
+            Assert.False(await CallAsync("GetConnectionBanners"));
+            Assert.True(await CallAsync("SetConnectionBanners", true));
+            Assert.True(await CallAsync("SetDesktopBanners", true, false));
+            Assert.True(await CallAsync("GetConnectionBanners"));
+            AppCatalog restored = new();
+            await new FileAppCatalogStore(path).LoadIntoAsync(restored, CancellationToken.None);
+            Assert.Equal(new DesktopBanners(true, false, true), restored.Banners);
+            Assert.True(await CallAsync("SetConnectionBanners", false));
+            Assert.Equal(new DesktopBanners(true, false), session.Notifications.Apps.Banners);
+        }
+        finally
+        {
+            root.Delete(recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task ConnectionBanners_OnlyStableChangesOpenStatusAndManualActionsStaySilent()
+    {
+        await using IntegrationFixture fixture = await IntegrationFixture.CreateAsync();
+        await fixture.EnrollRegisteredAsync(RegisteredAddress, "Test");
+        SessionController session = fixture.Controller;
+        fixture.Session.SetConnected(false);
+        using DBusConnection desktop = new(fixture.Daemon.Address);
+        await desktop.ConnectAsync();
+        FakeDesktop banners = new();
+        FakeApp app = new();
+        desktop.AddMethodHandler(banners);
+        desktop.AddMethodHandler(app);
+        await desktop.RequestNameAsync("org.freedesktop.Notifications", RequestNameOptions.Default);
+        await desktop.RequestNameAsync("org.gnome.ScreenSaver", RequestNameOptions.Default);
+        await desktop.RequestNameAsync("dev.gesher.App", RequestNameOptions.Default);
+        await using Gesher.Daemon.Notifications.FreedesktopNotificationPublisher publisher = new(
+            session.Notifications, session.Calls, session, new FixedScreenLockProbe(false), fixture.Daemon.Address,
+            connectionDelay: TimeSpan.FromMilliseconds(50));
+        await publisher.StartAsync(CancellationToken.None);
+        using CancellationTokenSource timeout = new(TimeSpan.FromSeconds(8));
+
+        async Task ExpectSilentAsync()
+        {
+            await Task.Delay(150, timeout.Token);
+            Assert.False(banners.Bodies.Reader.TryRead(out _));
+        }
+
+        async Task ClickStatusAsync(string title)
+        {
+            Assert.Equal(title, (await banners.Bodies.Reader.ReadAsync(timeout.Token)).Summary);
+            Assert.Equal("default", (await banners.Actions.Reader.ReadAsync(timeout.Token))[0]);
+            await Task.Delay(100, timeout.Token);
+            FakeDesktop.Click(desktop);
+            var (_, code, _) = await app.Opened.Reader.ReadAsync(timeout.Token);
+            Assert.Equal((AppActivation.Status, ""), await publisher.ResolveActivationAsync(code));
+        }
+
+        fixture.Session.SetConnected(true);
+        await ExpectSilentAsync();
+        session.Notifications.Apps.Banners = new(false, false, true);
+        fixture.Session.SetConnected(false);
+        fixture.Session.SetConnected(true);
+        await ExpectSilentAsync();
+        fixture.Session.SetConnected(false);
+        fixture.Session.SetConnected(false);
+        await ClickStatusAsync("iPhone disconnected");
+        fixture.Session.SetConnected(true);
+        await ClickStatusAsync("iPhone connected");
+        Assert.True(await session.DisconnectAsync(timeout.Token));
+        await ExpectSilentAsync();
+        fixture.Session.SetConnected(true);
+        Assert.True(await session.ForgetPhoneAsync(timeout.Token));
+        await ExpectSilentAsync();
+
+        await fixture.EnrollRegisteredAsync(RegisteredAddress, "Test");
+        fixture.Session.SetConnected(true);
+        _ = await banners.Bodies.Reader.ReadAsync(timeout.Token);
+        FakeDesktop.Lock(desktop);
+        await banners.Closed.Task.WaitAsync(timeout.Token);
+        FakeDesktop.Click(desktop);
+        fixture.Session.SetConnected(false);
+        await ExpectSilentAsync();
+        Assert.False(app.Opened.Reader.TryRead(out _));
     }
 
     [Fact]
@@ -444,11 +557,9 @@ public sealed class ExclusivePhoneIntegrationTests
             desktop.AddMethodHandler(banners);
             await desktop.RequestNameAsync("org.freedesktop.Notifications", RequestNameOptions.Default);
 
-            string image = new string('a', 32) + ".png";
-            await File.WriteAllBytesAsync(Path.Combine(folder, image), [1]);
             Directory.CreateDirectory(Path.Combine(folder, "icons/hicolor/scalable/apps"));
             await File.WriteAllBytesAsync(Path.Combine(folder, "icons/hicolor/scalable/apps/whatsapp.svg"), [1]);
-            Gesher.Daemon.Notifications.AppIconResolver icons = new(folder, [folder]);
+            Gesher.Daemon.Notifications.AppIconResolver icons = new([folder]);
             await using Gesher.Daemon.Notifications.FreedesktopNotificationPublisher publisher = new(
                 session.Notifications, session.Calls, session, new FixedScreenLockProbe(false),
                 fixture.Daemon.Address, icons);
@@ -475,11 +586,11 @@ public sealed class ExclusivePhoneIntegrationTests
             Assert.Equal(("unknown · Gesher", "gesher"), (await ShowAsync("some.unknown")).Header);
 
             // Two apps with the same name stay separate.
-            Assert.True(await SetAsync("net.whatsapp.WhatsApp", new(Name: "Same", Icon: image)));
+            Assert.True(await SetAsync("net.whatsapp.WhatsApp", new(Name: "Same")));
             Assert.Equal(123u, await banners.ClosedIds.Reader.ReadAsync(timeout.Token));
             Assert.True(await SetAsync("some.unknown", new(Name: "Same")));
             var first = await ShowAsync("net.whatsapp.WhatsApp");
-            Assert.Equal((("Same · Gesher", Path.Combine(folder, image)), "Ada"), (first.Header, first.Text.Summary));
+            Assert.Equal((("Same · Gesher", "whatsapp"), "Ada"), (first.Header, first.Text.Summary));
             var second = await ShowAsync("some.unknown");
             Assert.Equal((("Same · Gesher", "gesher"), "Ada"), (second.Header, second.Text.Summary));
 
@@ -497,13 +608,12 @@ public sealed class ExclusivePhoneIntegrationTests
             await Task.Delay(200, timeout.Token);
             Assert.False(banners.Bodies.Reader.TryRead(out _));
 
-            Assert.False(await SetAsync("some.unknown", new(Icon: "/etc/passwd")));
-            Assert.Equal("chat-message-new-symbolic", new Gesher.Daemon.Notifications.AppIconResolver(folder + "/none", []).Resolve(
+            Assert.Equal("chat-message-new-symbolic", new Gesher.Daemon.Notifications.AppIconResolver([]).Resolve(
                 session.Notifications.Apps, "net.whatsapp.WhatsApp"));
 
             AppCatalog restored = new();
             await new FileAppCatalogStore(path).LoadIntoAsync(restored, timeout.Token);
-            Assert.Equal(new AppPreferences(Name: "Same", Icon: image), restored.GetPreferences("net.whatsapp.WhatsApp"));
+            Assert.Equal(new AppPreferences(Name: "Same"), restored.GetPreferences("net.whatsapp.WhatsApp"));
             Assert.False(restored.GetPreferences("some.unknown").ShowBanners);
             Assert.True(restored.IsBlocked("a.mail"));
             Assert.DoesNotContain("Secret", await File.ReadAllTextAsync(path));
@@ -579,6 +689,7 @@ public sealed class ExclusivePhoneIntegrationTests
             FakeClock clock = new(DateTimeOffset.Parse("2026-10-23T12:00:00Z"));
             FakeSessionMaterialFactory materials = new();
             materials.Enqueue(new SessionCode("482916"), new TemporaryAdapterName("Gesher-7K4Q"));
+            materials.Enqueue(new SessionCode("571824"), new TemporaryAdapterName("Gesher-8A2B"));
             BluezAdapterNaming naming = new(connection);
             BluezPairingAgent pairingAgent = new(connection);
             BluezEnrollmentWindow window = new(connection, pairingAgent);

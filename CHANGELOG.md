@@ -18,10 +18,11 @@
 - Add settings for the tray icon, closing to the tray, starting at login and starting in the background.
 - Reconnect to the registered phone with growing intervals. A setting turns this off. Disconnecting, forgetting the phone or quitting stops it.
 - Click a desktop notification to open its conversation, notification or call in Gesher, even when the app is closed. Nothing opens while the screen is locked.
+- Add optional connection notifications that open Status. Brief Bluetooth fluctuations, manual disconnects and forgetting the phone stay silent.
 - Stop showing the same iPhone notifications again every 45 seconds. Notifications already on the iPhone when Gesher connects are listed without a banner.
 - Close a desktop notification after it is read or dismissed on the iPhone.
 - Show the iPhone app's own name and an icon in desktop notifications and in Gesher. The sender and the message are on separate lines.
-- Add Settings > Applications to change the name and icon of each app, hide its preview, keep it off the desktop or mute it.
+- Add Settings > Applications to change the name of each app, hide its preview, keep it off the desktop or mute it.
 - Add Clear all to Notifications. It also clears them on the iPhone and never touches a ringing call.
 - Remove a notification from the list in Gesher after it is read or dismissed on the iPhone.
 - Fix the missing or leftover tray icon on Ubuntu.
