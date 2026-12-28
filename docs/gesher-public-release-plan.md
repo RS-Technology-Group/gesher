@@ -310,7 +310,7 @@ Validar com dados fictícios o caso OneFootball, um aplicativo desconhecido, a a
 
 - [x] Conferir as bases e a ancestralidade dos PRs #2 a #13. Em 27/12/2026 os 12 estavam em rascunho, sem conflitos, com o PR #13 em `380f6d9`.
 - [x] Conferir os checks dos PRs #2 a #13 nas bases originais. Todos os checks exibidos passaram e nenhuma conversa de revisão ficou pendente em 27/12/2026.
-- [ ] Após autorização, integrar em ordem crescente. Apontar o próximo PR para `main` após integrar sua base, revisar o diff e aguardar os checks da nova base. Preservar a ancestralidade e conferir a árvore final.
+- [x] Integrar os PRs #2 a #13 em ordem após autorização, redirecionando as bases para `main`. A árvore final de `22a7bd3` é idêntica à de `380f6d9` e a ancestralidade foi preservada.
 - [x] Confirmar 0.2.0 experimental como versão candidata e sincronizar `Directory.Build.props`, `packaging/debian/changelog` e `CHANGELOG.md` em PR próprio.
 - [ ] Na revisão integrada, repetir restore bloqueado, build Release, testes, cobertura, mutação, CodeQL, varredura de segredos e validação do pacote. Seguir [releasing.md](releasing.md) e registrar SHA e checksum da candidata a testar.
 

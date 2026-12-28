@@ -13,7 +13,7 @@ Este arquivo resume o andamento do plano. Os critérios de aceite completos cont
 |---|---|---|
 | 1. Higiene e CI | GS-001 encerrado por aceitação de risco | Reauditar a candidata no GS-018 |
 | 2. Privacidade e segurança | Código pronto, risco do GS-006 aceito, validação pendente | Testar em desktop e telefone reais com dados sintéticos |
-| 3. Distribuição | Integração em andamento (GS-015) | Revisar e integrar os PRs #2 a #13 após autorização |
+| 3. Distribuição | PRs #2 a #13 integrados | Revisar a candidata 0.2.0 experimental |
 | 4. Testes e beta | Validação parcial em VM e no desktop | Completar o fluxo com telefone e iniciar o beta |
 | 5. GO/NO-GO | Não iniciada | Depende das fases anteriores |
 
@@ -35,7 +35,7 @@ Este arquivo resume o andamento do plano. Os critérios de aceite completos cont
 | GS-012 | P1 | PR #8 e complemento no PR #13 para abrir Status pelos avisos de conexão | Testar no desktop real os avisos de conexão e a [abertura pelo clique](gesher-public-release-plan.md#gs-012-notification-click-actions--deep-linking) com a tela bloqueada e o fechamento do aviso pelo iPhone |
 | GS-013 | P1 | Implementado no PR #10 | Conferir [telas e acessibilidade](a11y-manual.md) em uma tela real e ouvir o Orca |
 | GS-014 | P1 | Implementado no PR #9 | Sem troca manual de ícone e sem busca na internet, por decisão do proprietário. Testar [nomes e ícones](gesher-public-release-plan.md#gs-014-smart-notification-identity--presentation) e **Limpar tudo** com telefone real |
-| GS-015 | P1 | [Integração em andamento](gesher-public-release-plan.md#gs-015-release-integration--stabilization) | Revalidar as bases e preparar o PR da versão 0.2.0 |
+| GS-015 | P1 | [Integração em andamento](gesher-public-release-plan.md#gs-015-release-integration--stabilization) | Revisar o PR da versão 0.2.0 e os checks integrados |
 | GS-016 | P1 | [Validação e beta planejados](gesher-public-release-plan.md#gs-016-hardware-validation--closed-beta) | Testar a candidata com hardware e 3 a 5 voluntários |
 | GS-017 | P1 | [Apresentação planejada](gesher-public-release-plan.md#gs-017-public-repository--brand-presentation) | Preparar README, demonstração e identidade da RS Technology Group |
 | GS-018 | P1 | [Publicação aguardando GO](gesher-public-release-plan.md#gs-018-public-launch--distribution) | Conferir artefatos, governança e autorizações |
@@ -50,22 +50,9 @@ Este arquivo resume o andamento do plano. Os critérios de aceite completos cont
 ## Branches e PRs
 
 | Branch | Conteúdo | Estado |
-|---|---|---|
-| `main` | Fase 1 | PR #1 mesclado |
-| `fix/privacy-and-security-hardening` | Fase 2 | PR #2 em rascunho, checks aprovados |
-| `feat/messages-and-desktop-banners` | Mudanças listadas abaixo, sobre a Fase 2 | PR #3 em rascunho, checks aprovados |
-| `chore/release-packaging-hardening` | GS-007, sobre a branch anterior | PR #4 em rascunho, checks aprovados |
-| `chore/release-integrity` | GS-008, sobre a branch anterior | PR #5 em rascunho, checks aprovados |
-| `chore/service-hardening` | GS-009 (isolamento do serviço), sobre a branch anterior | PR #6 em rascunho, checks aprovados |
-| `feat/tray-menu-and-startup` | GS-011, sobre a branch anterior | PR #7 em rascunho, checks aprovados |
-| `feat/notification-click-actions` | GS-012, sobre a branch anterior | PR #8 em rascunho, checks aprovados |
-| `feat/notification-identity` | GS-014, sobre a branch anterior | PR #9 em rascunho, checks aprovados |
-| `feat/visual-identity-accessibility` | GS-013, sobre a branch anterior | PR #10 em rascunho, checks aprovados |
-| `feat/apparmor-enforce` | GS-009 (AppArmor), sobre a branch anterior | PR #11 em rascunho, checks aprovados |
-| `chore/project-governance` | GS-010, sobre a branch anterior | PR #12 em rascunho, checks aprovados |
-| `feat/remove-custom-app-icons` | Remove a troca manual de ícone do GS-014, sobre a branch anterior | PR #13 em rascunho, checks aprovados |
+Os PRs #2 a #13 foram integrados em ordem na `main` (`22a7bd3`). As 12 branches foram removidas localmente e no GitHub. A branch do PR #1 foi preservada.
 
-Ordem de integração do GS-015 de #2 a #13. A consulta de 27/12/2026 confirmou que cada PR aponta para a branch anterior, exceto o #2, que aponta para `main`. Os checks dos PRs #2 a #13 passaram nas bases atuais e não havia conversas de revisão pendentes. Revalidar após cada mudança de base.
+A branch `chore/gs-015-release-preparation` prepara a 0.2.0 experimental em PR separado. Em `9dd7be6`, os 283 testes, o Lintian e o ciclo do pacote em contêiner passaram. Falta validar com systemd e hardware reais.
 
 Mudanças da branch `feat/messages-and-desktop-banners`:
 
@@ -113,7 +100,7 @@ Auditoria de 27/12/2026 antes da reescrita, em cópia completa e privada. O remo
 - Backup privado fora do repositório com bundles, mapa de referências, patch local, dados da release, anexos e checksums. A restauração de ensaio confirmou as mesmas referências e 71 commits, incluindo merges de teste.
 - Atualizadas atomicamente as 13 branches remotas e a tag anotada `v0.1.0`, com verificação dos SHAs de origem. As 14 branches locais preservaram o conteúdo e os três commits exclusivos permaneceram locais. E-mail noreply configurado neste clone. As duas assinaturas de merge antigas não foram preservadas.
 - Clone padrão com 57 commits e cópia local com 60. Nenhum SHA de commit antigo no clone padrão. Verificação de integridade, Gitleaks e busca pelos identificadores conhecidos sem achados nas branches e na tag. Build Release local sem erros ou avisos e 283 testes aprovados em `0d733f5`.
-- A auditoria separada das 23 refs de PRs encontrou sete commits antigos acessíveis por `refs/pull/1/head`. O acesso por SHA antigo também foi confirmado. Os PRs #2 a #12 continuam abertos em rascunho, sem conflitos, mas os 11 novos commits de merge de teste gerados pelo GitHub ainda indicam o e-mail pessoal na autoria.
+- A auditoria separada das 23 refs de PRs encontrou sete commits antigos acessíveis por `refs/pull/1/head`. O acesso por SHA antigo também foi confirmado. Os PRs #2 a #12 estavam abertos em rascunho, sem conflitos, mas os 11 novos commits de merge de teste gerados pelo GitHub indicavam o e-mail pessoal na autoria.
 - Em 27/12/2026 o proprietário confirmou a configuração de privacidade da conta. Os merges de teste dos PRs #2 a #13 ainda continham o e-mail pessoal.
 - Como precaução adicional, o proprietário abriu um chamado no GitHub Support somente para o PR #1. Pediu a remoção das referências internas e visualizações em cache, preservando o PR e a conversa. Qualquer exclusão integral do PR exige nova autorização. Aguardando resposta. Após o retorno, verificar novamente a referência e o acesso aos commits antigos por SHA.
 - **GS-001 encerrado por aceitação expressa do proprietário em 27/12/2026.** O proprietário aceitou a possível exposição do Gmail nesses merges de teste e dos identificadores Bluetooth, nomes de dispositivos e caminhos locais nos commits antigos do PR #1, inclusive por SHA. As referências residuais continuam acessíveis. A decisão não abrange segredos, dados de terceiros ou novas exposições e não constitui GO de publicação.
@@ -163,7 +150,7 @@ O caso específico de OneFootball do GS-014 também permanece sem confirmação.
 
 ## Próximos passos
 
-1. GS-015. Finalizar a revisão dos 12 PRs, integrar após autorização e preparar a candidata.
+1. GS-015. Revisar o PR da 0.2.0 e validar a candidata integrada.
 2. GS-016. Validar a candidata em VM, telefone real e beta fechado.
 3. GS-017. Preparar a apresentação pública da RS Technology Group.
 4. GS-018. Conferir os critérios de GO e obter autorização para cada ação pública.
