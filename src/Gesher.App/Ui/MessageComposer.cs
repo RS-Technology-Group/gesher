@@ -1,5 +1,6 @@
 using System.Text;
 using Gesher.App.Localization;
+using Gesher.App.Presentation;
 
 namespace Gesher.App.Ui;
 
@@ -30,10 +31,11 @@ internal static class MessageComposer
         Gtk.Box identity = Gtk.Box.New(Gtk.Orientation.Vertical, 2);
         identity.SetValign(Gtk.Align.Center);
         identity.SetHexpand(true);
-        identity.Append(ContactLabel(displayName, "heading"));
+        string formatted = ContactListPresenter.DisplayNumber(recipient);
+        identity.Append(ContactLabel(displayName == recipient ? formatted : displayName, "heading"));
         if (displayName != recipient)
         {
-            identity.Append(ContactLabel(recipient, "dim-label"));
+            identity.Append(ContactLabel(formatted, "dim-label"));
         }
 
         contact.Append(identity);

@@ -13,21 +13,34 @@ public static class ContactListPresenter
         return string.IsNullOrWhiteSpace(name) ? UiText.T("contacts.unnamed") : name;
     }
 
-    public static string RowSubtitle(ContactDto contact)
+    public static IReadOnlyList<string> Numbers(ContactDto contact)
     {
         ArgumentNullException.ThrowIfNull(contact);
-        if (contact.PhoneNumbers.Count == 0)
+        return contact.PhoneNumbers
+            .Where(number => !string.IsNullOrWhiteSpace(number))
+            .Select(number => number.Trim())
+            .Distinct(StringComparer.Ordinal)
+            .ToArray();
+    }
+
+    // Only format unambiguous international numbers. Keep the original for calls and SMS.
+    public static string DisplayNumber(string number)
+    {
+        ArgumentNullException.ThrowIfNull(number);
+        if (number.Length is < 12 or > 14 || number[0] != '+' ||
+            number.AsSpan(1).ContainsAnyExceptInRange('0', '9'))
         {
-            return UiText.T("contacts.no_number");
+            return number;
         }
 
-        string first = PlainText.Sanitize(contact.PhoneNumbers[0]);
-        if (contact.PhoneNumbers.Count == 1)
+        return number switch
         {
-            return first;
-        }
-
-        return UiText.Tf("contacts.numbers", first, contact.PhoneNumbers.Count - 1);
+            { Length: 12 } when number.StartsWith("+1", StringComparison.Ordinal) =>
+                $"+1 ({number[2..5]}) {number[5..8]}-{number[8..]}",
+            { Length: 13 or 14 } when number.StartsWith("+55", StringComparison.Ordinal) =>
+                $"+55 ({number[3..5]}) {number[5..^4]}-{number[^4..]}",
+            _ => number
+        };
     }
 
     public static string EmptyTitle(bool phoneConnected, bool needsAuth) =>
@@ -47,12 +60,6 @@ public static class ContactListPresenter
         return phoneConnected
             ? UiText.T("contacts.empty_desc")
             : UiText.T("contacts.connect");
-    }
-
-    public static string PrimaryNumber(ContactDto contact)
-    {
-        ArgumentNullException.ThrowIfNull(contact);
-        return contact.PhoneNumbers.FirstOrDefault(n => !string.IsNullOrWhiteSpace(n)) ?? string.Empty;
     }
 
     public static IReadOnlyList<ContactDto> Filter(IReadOnlyList<ContactDto> contacts, string? query)

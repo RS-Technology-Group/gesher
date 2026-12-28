@@ -15,6 +15,8 @@
 
 ### Fixed
 
+- Expand a contact to call or message any of their phone numbers.
+- Subscribe to both iPhone notification channels on each connection and queue requests during notification replay.
 - Keep starting when a saved state file is empty or damaged, and write state files so that a power loss does not empty them.
 - Stop showing the same iPhone notifications again every 45 seconds. Notifications already on the iPhone when Gesher connects are listed without a banner.
 - Close a desktop notification after it is read or dismissed on the iPhone.
@@ -34,6 +36,7 @@
 
 ### Changed
 
+- Format +1 and +55 numbers in Contacts and the SMS composer.
 - Redraw the app icon as vector shapes, with a simpler version for small sizes.
 - Translate all remaining app texts and the service's notifications to Portuguese.
 - Give screen readers correct names for lists and icon buttons, and remove stray tooltips.
