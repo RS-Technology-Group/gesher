@@ -49,7 +49,6 @@ Este arquivo resume o andamento do plano. Os critérios de aceite completos cont
 
 ## Branches e PRs
 
-| Branch | Conteúdo | Estado |
 Os PRs #2 a #13 foram integrados em ordem na `main` (`22a7bd3`). As 12 branches foram removidas localmente e no GitHub. A branch do PR #1 foi preservada.
 
 A branch `chore/gs-015-release-preparation` prepara a 0.2.0 experimental em PR separado. Em `9dd7be6`, os 283 testes, o Lintian e o ciclo do pacote em contêiner passaram. Falta validar com systemd e hardware reais.
