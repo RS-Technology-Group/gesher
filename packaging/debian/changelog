@@ -1,3 +1,11 @@
+gesher (0.2.0) unstable; urgency=medium
+
+  * Experimental update with tray controls, reconnection and desktop banners.
+  * Harden the daemon, OBEX transfers and diagnostics.
+  * Include release inventories and verification instructions with the candidate.
+
+ -- RS Technology Group <security@rsouza.dev>  Sun, 27 Dec 2026 22:00:00 -0500
+
 gesher (0.1.0) unstable; urgency=medium
 
   * Experimental release for amd64.

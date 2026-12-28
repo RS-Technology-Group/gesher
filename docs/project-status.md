@@ -28,14 +28,14 @@ Este arquivo resume o andamento do plano. Os critérios de aceite completos cont
 | GS-005 | P1 | Código pronto | Conferir o relatório de suporte em uso real |
 | GS-006 | P1 | Risco aceito pelo proprietário em 27/12/2026 | Nada. SMS e chamadas ficam sem confirmação |
 | GS-007 | P1 | Implementado no PR #4 | Testar em VM com systemd e Bluetooth reais |
-| GS-008 | P1 | Implementado no PR #5 | Execução do workflow de candidata, assinatura da candidata e troca da release v0.1.0 |
+| GS-008 | P1 | Implementado no PR #5 | Executar o workflow e assinar a candidata 0.2.0 após aprovação |
 | GS-009 | P1 | Parcial. AppArmor do serviço em enforce no PR #11 | Testar com telefone, inclusive SMS e chamada, segundo telefone, beta e revisão externa |
 | GS-010 | P1 | Modelos e [política](governance.md) prontos no PR #12 | O proprietário precisa ativar as regras da `main` quando o plano do GitHub permitir |
 | GS-011 | P1 | Implementado no PR #7 | Testar [menu da bandeja, início automático e reconexão](gesher-public-release-plan.md#gs-011-menu-da-bandeja-e-reconexão-automática) no desktop real com telefone |
 | GS-012 | P1 | PR #8 e complemento no PR #13 para abrir Status pelos avisos de conexão | Testar no desktop real os avisos de conexão e a [abertura pelo clique](gesher-public-release-plan.md#gs-012-notification-click-actions--deep-linking) com a tela bloqueada e o fechamento do aviso pelo iPhone |
 | GS-013 | P1 | Implementado no PR #10 | Conferir [telas e acessibilidade](a11y-manual.md) em uma tela real e ouvir o Orca |
 | GS-014 | P1 | Implementado no PR #9 | Sem troca manual de ícone e sem busca na internet, por decisão do proprietário. Testar [nomes e ícones](gesher-public-release-plan.md#gs-014-smart-notification-identity--presentation) e **Limpar tudo** com telefone real |
-| GS-015 | P1 | [Integração em andamento](gesher-public-release-plan.md#gs-015-release-integration--stabilization) | Integrar após autorização, revalidar as bases e confirmar a versão candidata |
+| GS-015 | P1 | [Integração em andamento](gesher-public-release-plan.md#gs-015-release-integration--stabilization) | Revalidar as bases e preparar o PR da versão 0.2.0 |
 | GS-016 | P1 | [Validação e beta planejados](gesher-public-release-plan.md#gs-016-hardware-validation--closed-beta) | Testar a candidata com hardware e 3 a 5 voluntários |
 | GS-017 | P1 | [Apresentação planejada](gesher-public-release-plan.md#gs-017-public-repository--brand-presentation) | Preparar README, demonstração e identidade da RS Technology Group |
 | GS-018 | P1 | [Publicação aguardando GO](gesher-public-release-plan.md#gs-018-public-launch--distribution) | Conferir artefatos, governança e autorizações |
@@ -142,7 +142,7 @@ O caso específico de OneFootball do GS-014 também permanece sem confirmação.
 - [x] Criar o job de CI que gera e valida o `.deb` (aprovado no PR #4).
 - [x] Testar instalação, atualização e remoção em contêiner.
 - [ ] Testar o pacote em VM com systemd, GNOME e Bluetooth reais.
-- [ ] Confirmar a proposta de 0.2.0 no GS-015. O projeto ainda declara 0.1.0.
+- [x] Preparar 0.2.0 experimental em branch separada. A versão publicada continua em 0.1.0, sem anexos.
 - [x] Retirar o pacote antigo e o checksum da v0.1.0.
 - [x] Reforçar o serviço e corrigir o perfil AppArmor, testado em enforce em VM.
 - [x] Ativar o AppArmor do serviço em enforce no pacote. O registro de uso com telefone real mostrou uma única operação fora das regras, já incluída.

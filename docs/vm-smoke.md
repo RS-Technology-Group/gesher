@@ -5,15 +5,13 @@ Objetivo: instalar o `.deb` em Ubuntu GNOME limpo e validar enrollment + PBAP + 
 ## Preparação
 
 1. VM Ubuntu 26.04 Desktop (GNOME padrão), usuário sem sudo-less Bluetooth hacks.
-2. Artefato: `artifacts/deb/gesher_0.1.0_amd64.deb` (rebuild: `scripts/build-deb.sh`).
+2. Copiar os artefatos da candidata para uma pasta vazia na VM. Registrar SHA do commit e conferir o checksum do pacote com o valor gerado pelo CI. Para uma versão assinada, seguir [SECURITY.md](../SECURITY.md#verifying-releases).
 3. iPhone de teste (preferir o mesmo modelo/iOS do host de desenvolvimento).
 
 ## Instalação
 
 ```bash
-cd ~/dev/rs-technology/gesher
-./scripts/build-deb.sh
-sudo apt install -y --allow-downgrades ./artifacts/deb/gesher_0.1.0_amd64.deb
+sha256sum --check --strict SHA256SUMS && sudo apt install ./gesher_0.2.0_amd64.deb
 ```
 
 Classe + ANCS (script com sudo, fora do daemon):

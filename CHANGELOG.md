@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.0 (experimental, unreleased)
 
 - Replace device identifiers in examples and fixtures. Call diagnostics now require an explicit Bluetooth address.
 - Remove generated coverage data from version control.

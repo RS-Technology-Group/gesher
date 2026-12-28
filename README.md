@@ -34,11 +34,10 @@ See [SECURITY.md](SECURITY.md) for reporting vulnerabilities and data handling.
 
 ## Install (`.deb`)
 
-Download `gesher_0.1.0_amd64.deb` (and `SHA256SUMS`) from the [GitHub Releases](https://github.com/RS-Technology-Group/gesher/releases) page, then:
+The unsigned 0.1.0 package has been withdrawn. Version 0.2.0 is in preparation. Once a signed build is available on [GitHub Releases](https://github.com/RS-Technology-Group/gesher/releases), download all release assets and [verify the signature and checksums](SECURITY.md#verifying-releases) before installing.
 
 ```bash
-sha256sum -c SHA256SUMS --ignore-missing
-sudo apt install ./gesher_0.1.0_amd64.deb
+sudo apt install ./gesher_0.2.0_amd64.deb
 systemctl --user daemon-reload
 systemctl --user enable --now gesher.service
 ```
@@ -46,8 +45,6 @@ systemctl --user enable --now gesher.service
 Tested combinations: [docs/compatibility.md](docs/compatibility.md).
 
 Then launch **Gesher** from the app menu (or `/usr/lib/gesher/Gesher.App`). Close the window to keep it in the tray.
-
-The checksum detects a damaged download. It does not prove who built the package. The current 0.1.0 release is not signed. [SECURITY.md](SECURITY.md#verifying-releases) explains how to verify signed releases.
 
 Optional one-time BlueZ prep (forget/re-pair after ANCS script):
 
