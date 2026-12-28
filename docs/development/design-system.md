@@ -50,7 +50,7 @@ In the interface, use the theme's named styles: `suggested-action` for the main 
 
 - The header is `App name · Gesher`, or `Gesher` for the connection and calls.
 - The first line is the sender or title. The second line is the message.
-- Hidden previews and a locked screen show only the app name and a count.
+- Hidden previews show only the app name and a count. A locked screen shows the app name and "New notification", without actions.
 
 ## Text
 

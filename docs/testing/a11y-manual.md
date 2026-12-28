@@ -7,6 +7,7 @@ Run with Orca on Ubuntu GNOME. English UI: `LANG=en_US.UTF-8`. Portuguese: `LANG
 - [ ] Tab moves focus through header actions, view switcher and page content. The focus ring is visible.
 - [ ] `Ctrl+1` to `Ctrl+5` switch Status, Contacts, Notifications, Messages and Settings.
 - [ ] Messages: arrow keys move the selection, Enter opens the conversation, Escape goes back.
+- [ ] Contacts: a contact with several numbers expands with the keyboard, and Call and Message are reachable for each number.
 - [ ] Pairing: every button is reachable by Tab and works with Enter or Space.
 - [ ] Incoming call: `Ctrl+Enter` answers. `Escape` declines or hangs up.
 
@@ -41,7 +42,7 @@ Ubuntu 26.04 VM, GNOME Shell 50 without a physical screen, simulated phone, synt
 | Orca: names of pages, lists, icon buttons, call and pairing | Passed, from Orca's speech log. Nobody listened to the audio. |
 | Service stopped and started again, also during a call | Passed after a fix |
 
-Not tested: session code page and device confirmation, Contacts with entries, active call screen, message composer and Applications dialog with Orca, a real screen.
+Not tested: session code page and device confirmation, Contacts with entries or several numbers, active call screen, message composer and Applications dialog with Orca, a real screen.
 
 ## Notes
 

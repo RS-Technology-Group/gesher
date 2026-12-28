@@ -30,7 +30,8 @@ Without a toggle, that resource stays unauthorized or empty. Gesher never flips 
 
 - Status should show **Connected** when the phone is in range.
 - With the phone away or Bluetooth off: **Disconnected** and services **Unavailable** (not “needs authorization”).
-- Send a test notification to the iPhone; it should appear in Gesher and (when unlocked) as a GNOME banner.
+- Send a test notification to the iPhone. It should appear in Gesher.
+- App banners on the desktop are off by default. To see them, turn on **Settings → Desktop banners → Messages and apps**. Call banners are on by default.
 
 ## Connection notifications
 
