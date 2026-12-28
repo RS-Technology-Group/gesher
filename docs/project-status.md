@@ -1,6 +1,6 @@
 # Gesher: estado atual do projeto
 
-**Atualizado em:** 26/12/2026  
+**Atualizado em:** 27/12/2026  
 **Decisão de publicação:** NO-GO. O repositório deve continuar privado.  
 **Versão publicada:** v0.1.0, experimental, somente no repositório privado  
 **Plano de referência:** [gesher-public-release-plan.md](gesher-public-release-plan.md)
@@ -13,7 +13,7 @@ Este arquivo resume o andamento do plano. Os critérios de aceite completos cont
 |---|---|---|
 | 1. Higiene e CI | Concluída, exceto o histórico do GS-001 | Nenhuma no momento |
 | 2. Privacidade e segurança | Código pronto, validação pendente | Testar em desktop e telefone reais com dados sintéticos |
-| 3. Distribuição | Início parcial | Corrigir empacotamento (GS-007) |
+| 3. Distribuição | GS-007 implementado localmente | Rodar o CI, depois GS-008 e hardening |
 | 4. Testes e beta | Não iniciada | Smoke em VM Ubuntu limpa |
 | 5. GO/NO-GO | Não iniciada | Depende das fases anteriores |
 
@@ -27,7 +27,7 @@ Este arquivo resume o andamento do plano. Os critérios de aceite completos cont
 | GS-004 | P0 | Correções concluídas | Confirmar o upload do CodeQL quando code scanning estiver disponível |
 | GS-005 | P1 | Código pronto | Conferir o relatório de suporte em uso real |
 | GS-006 | P1 | Risco documentado | Aceitar o risco ou exigir confirmação para SMS e chamadas |
-| GS-007 | P1 | Parcial | Ver a lista da Fase 3 |
+| GS-007 | P1 | Implementado localmente | Rodar o CI e testar em VM com systemd e Bluetooth reais |
 | GS-008 | P1 | Pendente | Assinatura, SBOM na release, workflow e instruções de verificação |
 | GS-009 | P1 | Pendente | AppArmor, VM limpa, compatibilidade, beta e revisão externa |
 | GS-010 | P1 | Pendente | Proteção da `main` e templates de issues |
@@ -45,8 +45,9 @@ Este arquivo resume o andamento do plano. Os critérios de aceite completos cont
 | `main` | Fase 1 | PR #1 mesclado |
 | `fix/privacy-and-security-hardening` | Fase 2 | PR #2 em rascunho, checks aprovados |
 | `feat/messages-and-desktop-banners` | Mudanças listadas abaixo, sobre a Fase 2 | Somente local, sem PR e sem CI |
+| `chore/release-packaging-hardening` | GS-007, sobre a branch anterior | Somente local, sem PR e sem CI |
 
-Mudanças da branch local:
+Mudanças da branch `feat/messages-and-desktop-banners`:
 
 - O daemon deixa de tentar enviar um SMS de teste após o pareamento.
 - Banners de aplicativos e de chamadas podem ser configurados separadamente. Os de aplicativos vêm desativados por padrão.
@@ -62,31 +63,37 @@ Mudanças da branch local:
 | Testes automatizados | 231 aprovados | Branch local |
 | Teste de privacidade dos diagnósticos | Aprovado | Branch local |
 | CI, mutação e CodeQL | Aprovados | PR #2, sem as mudanças da branch local |
-| Pacote `.deb` | Gerado sem o caminho local | Script novo sobre a Fase 2, não instalado |
+| Pacote `.deb` | Lintian sem erros ou avisos; instalação, atualização, remoção e purge aprovadas | Contêiner Ubuntu 26.04, com systemd simulado |
+| Reprodutibilidade do `.deb` | Hash idêntico em dois diretórios | Mesmo commit e mesma máquina |
 | Interface, telefone e desktop reais | Não executados | Pendente |
 
 ## Pendências da Fase 3
 
 - [x] Remover o caminho local dos binários do pacote.
-- [ ] Remover o uso de um Python em caminho fixo sob `/tmp`.
-- [ ] Corrigir a URL do projeto no pacote.
-- [ ] Tornar o Lintian obrigatório.
-- [ ] Usar locked mode explicitamente no publish.
-- [ ] Verificar conflitos entre os arquivos de App e Daemon, publicados na mesma pasta.
-- [ ] Gerar e validar o `.deb` no CI.
-- [ ] Testar instalação, atualização e remoção em ambiente isolado.
+- [x] Remover o uso de um Python em caminho fixo sob `/tmp`.
+- [x] Corrigir a URL do projeto no pacote.
+- [x] Tornar o Lintian obrigatório no CI.
+- [x] Usar dependências em locked mode.
+- [x] Recusar conflitos entre os arquivos de App e Daemon.
+- [x] Criar o job de CI que gera e valida o `.deb` (ainda não executado no GitHub).
+- [x] Testar instalação, atualização e remoção em contêiner.
+- [ ] Testar o pacote em VM com systemd, GNOME e Bluetooth reais.
+- [x] Definir a versão do próximo pacote: mantida em 0.1.0 por decisão do proprietário.
+- [ ] Substituir o `.deb` e o `SHA256SUMS` da release v0.1.0 pelo pacote novo, com autorização.
+- [ ] Corrigir o isolamento do serviço (ver riscos).
 - [ ] Anexar SBOM e assinatura à release.
 
 ## Riscos abertos
 
 1. **Prévias sempre ocultas:** como serviço systemd de usuário, o daemon pode não identificar a sessão gráfica. Nesse caso, oculta o conteúdo mesmo com a tela desbloqueada.
 2. **D-Bus de sessão:** outros processos do mesmo usuário podem ler dados e solicitar SMS ou chamadas.
-3. **Roadmap:** verificações de marca, domínio e consulta jurídica estão marcadas como feitas, embora o texto diga que estão pendentes.
+3. **Isolamento do serviço:** em um teste no Ubuntu com systemd 259, `ProtectHome`, `ProtectSystem` e `PrivateTmp` não tiveram efeito em serviço de usuário. A documentação de hardening e o GS-009 precisam considerar isso.
+4. **Roadmap:** verificações de marca, domínio e consulta jurídica estão marcadas como feitas, embora o texto diga que estão pendentes.
 
 ## Próximos passos
 
 1. Validar a Fase 2 e decidir sobre o merge do PR #2.
 2. Testar a interface da branch local e abrir um PR separado.
-3. Concluir o GS-007 e seguir com a Fase 3.
+3. Rodar o CI do GS-007 e seguir com o GS-008 e o hardening.
 4. Executar o smoke em VM limpa e o beta fechado.
 5. Retomar o GS-001 antes de qualquer mudança de visibilidade.

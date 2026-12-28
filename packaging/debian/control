@@ -4,11 +4,11 @@ Priority: optional
 Maintainer: RS Technology Group <security@rsouza.dev>
 Build-Depends: debhelper-compat (= 13), dotnet-sdk-10.0
 Standards-Version: 4.7.0
-Homepage: https://github.com/rs-technology/gesher
+Homepage: https://github.com/RS-Technology-Group/gesher
 
 Package: gesher
 Architecture: amd64
-Depends: dotnet-runtime-10.0, bluez, bluez-obexd, libgtk-4-1, libadwaita-1-0, libc6
+Depends: dotnet-runtime-10.0, bluez, bluez-obexd, libgtk-4-1, libadwaita-1-0, libc6, libgcc-s1, libstdc++6
 Recommends: pipewire, wireplumber
 Description: iPhone Bluetooth bridge for Linux (daemon + GTK app)
  Gesher bridges one registered iPhone to the Linux desktop over BlueZ:

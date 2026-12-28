@@ -15,8 +15,38 @@ Decision (Fase 8): **framework-dependent** binaries + Ubuntu `dotnet-runtime-10.
 | `/usr/share/icons/hicolor/*/apps/gesher.png` | App icon PNGs 16–512 | No |
 | `/usr/share/icons/hicolor/scalable/apps/gesher.svg` | App icon SVG (monoline 7c) | No |
 | `/usr/share/icons/hicolor/symbolic/apps/gesher-symbolic.svg` | Symbolic icon | No |
-| `/etc/apparmor.d/gesher.daemon` | AppArmor (complain) | Loaded if AppArmor present |
-| `/etc/apparmor.d/gesher.app` | AppArmor (complain) | Loaded if AppArmor present |
+| `/etc/apparmor.d/gesher.daemon` | AppArmor (complain), conffile | Not by the package. AppArmor loads it at boot |
+| `/etc/apparmor.d/gesher.app` | AppArmor (complain), conffile | Not by the package. AppArmor loads it at boot |
+| `/usr/share/doc/gesher/` | License, third-party notices and changelog | No |
 
 `postinst` does not download anything, does not change BlueZ, and does not start pairing.
 On `purge`, message bodies are never on disk; registration files in the home directory are left for the user to delete.
+
+## Service handling
+
+- Install reloads the systemd user managers of logged-in users. It does not enable or start Gesher.
+- Upgrade restarts the units that a user enabled or is running. An active call or transfer is interrupted.
+- Remove stops the units. Each user can clear a leftover enablement link with `systemctl --user disable gesher.service gesher-app.service`.
+
+## Building and checking
+
+```bash
+scripts/build-deb.sh
+tests/packaging/test-deb.sh artifacts/deb/gesher_<version>_amd64.deb
+```
+
+The build uses locked dependencies and versioned icons. Any Lintian error or warning fails it. Without Lintian it only warns, unless `RELEASE_CHECKS=1` is set, which also requires a clean Git tree. The test script needs Docker. It installs, upgrades, removes and purges the package in a container without network access. There are no Lintian overrides.
+
+## Optional Bluetooth scripts
+
+Both root scripts edit `/etc/bluetooth/main.conf` and restart the Bluetooth service. This affects the whole computer: every connected Bluetooth device disconnects briefly.
+
+| Script | Changes | Backup |
+| --- | --- | --- |
+| `configure-adapter-class.sh` | `Class = 0x7c010c` (computer, laptop) | `main.conf.bak.gesher` |
+| `configure-ancs-ble.sh` | `Class = 0x7c0408` (hands-free), `ControllerMode = dual`, `Experimental = true` | `main.conf.bak.gesher-ancs` |
+
+- The scripts set different values for `Class`. The last one run wins.
+- Other devices may see the computer as a hands-free unit. `Experimental` enables unstable BlueZ interfaces for all applications.
+- Each backup is taken once, on the first run of that script. Restoring it discards later edits to the file. To undo both scripts, restore the backup from the one that ran first.
+- The scripts refuse symbolic links. Removing the package does not revert these settings.

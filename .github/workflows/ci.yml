@@ -54,6 +54,26 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+      - name: Install Lintian
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends lintian
+      - name: Build package
+        run: RELEASE_CHECKS=1 scripts/build-deb.sh
+      - name: Lint, install, upgrade and remove in a container
+        run: tests/packaging/test-deb.sh artifacts/deb/gesher_*_amd64.deb
+      - uses: actions/upload-artifact@v4
+        with:
+          name: candidate-deb
+          path: artifacts/deb/*.deb
+          if-no-files-found: error
+          retention-days: 7
+
   secrets:
     runs-on: ubuntu-latest
     steps:

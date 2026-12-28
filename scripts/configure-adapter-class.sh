@@ -10,8 +10,19 @@ if [[ "${EUID}" -ne 0 ]]; then
   exit 1
 fi
 
+for file in "${MAIN_CONF}" "${BACKUP}"; do
+  if [[ -L "${file}" ]]; then
+    echo "error: refusing to use a symbolic link: ${file}" >&2
+    exit 1
+  fi
+done
+if [[ ! -f "${MAIN_CONF}" ]]; then
+  echo "error: ${MAIN_CONF} not found" >&2
+  exit 1
+fi
+
 if [[ ! -f "${BACKUP}" ]]; then
-  cp "${MAIN_CONF}" "${BACKUP}"
+  cp -p "${MAIN_CONF}" "${BACKUP}"
   echo "Backup created: ${BACKUP}"
 fi
 
@@ -27,3 +38,4 @@ fi
 
 systemctl restart bluetooth
 echo "Adapter Class set to ${CLASS_VALUE}. Verify with: bluetoothctl show | grep Class"
+echo "Revert: sudo cp ${BACKUP} ${MAIN_CONF} && sudo systemctl restart bluetooth"
