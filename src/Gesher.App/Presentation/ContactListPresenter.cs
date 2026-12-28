@@ -23,6 +23,26 @@ public static class ContactListPresenter
             .ToArray();
     }
 
+    // Only format unambiguous international numbers. Keep the original for calls and SMS.
+    public static string DisplayNumber(string number)
+    {
+        ArgumentNullException.ThrowIfNull(number);
+        if (number.Length is < 12 or > 14 || number[0] != '+' ||
+            number.AsSpan(1).ContainsAnyExceptInRange('0', '9'))
+        {
+            return number;
+        }
+
+        return number switch
+        {
+            { Length: 12 } when number.StartsWith("+1", StringComparison.Ordinal) =>
+                $"+1 ({number[2..5]}) {number[5..8]}-{number[8..]}",
+            { Length: 13 or 14 } when number.StartsWith("+55", StringComparison.Ordinal) =>
+                $"+55 ({number[3..5]}) {number[5..^4]}-{number[^4..]}",
+            _ => number
+        };
+    }
+
     public static string EmptyTitle(bool phoneConnected, bool needsAuth) =>
         needsAuth
             ? UiText.T("contacts.needs_auth_title")

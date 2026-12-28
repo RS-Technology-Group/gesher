@@ -2245,10 +2245,11 @@ public sealed class MainWindowController : IAsyncDisposable
     {
         Adw.ActionRow row = Adw.ActionRow.New();
         row.SetUseMarkup(false);
-        row.SetTitle(nested ? number : title);
+        string formatted = ContactListPresenter.DisplayNumber(number);
+        row.SetTitle(nested ? formatted : title);
         if (!nested)
         {
-            row.SetSubtitle(number.Length == 0 ? UiText.T("contacts.no_number") : number);
+            row.SetSubtitle(number.Length == 0 ? UiText.T("contacts.no_number") : formatted);
             row.SetTitleLines(1);
         }
 

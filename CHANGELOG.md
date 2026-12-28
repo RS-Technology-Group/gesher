@@ -36,6 +36,7 @@
 
 ### Changed
 
+- Format +1 and +55 numbers in Contacts and the SMS composer.
 - Redraw the app icon as vector shapes, with a simpler version for small sizes.
 - Translate all remaining app texts and the service's notifications to Portuguese.
 - Give screen readers correct names for lists and icon buttons, and remove stray tooltips.
