@@ -59,7 +59,7 @@ Este arquivo resume o andamento do plano. Os critérios de aceite completos cont
 | `feat/visual-identity-accessibility` | GS-013, sobre a branch anterior | PR #10 em rascunho, checks aprovados |
 | `feat/apparmor-enforce` | GS-009 (AppArmor), sobre a branch anterior | PR #11 em rascunho, checks aprovados |
 | `chore/project-governance` | GS-010, sobre a branch anterior | PR #12 em rascunho, checks aprovados |
-| `feat/remove-custom-app-icons` | Remove a troca manual de ícone do GS-014, sobre a branch anterior | Somente local, sem PR e sem CI |
+| `feat/remove-custom-app-icons` | Remove a troca manual de ícone do GS-014, sobre a branch anterior | PR #13 em rascunho, checks aprovados |
 
 Ordem de merge: #2 a #12, em sequência.
 
