@@ -11,6 +11,9 @@ public sealed class MainWindowController : IAsyncDisposable
     private readonly Adw.ApplicationWindow _window;
     private readonly Gtk.Stack _rootStack;
     private readonly Gtk.Image _statusIcon;
+    private readonly Adw.SwitchRow _appBanners = Adw.SwitchRow.New();
+    private readonly Adw.SwitchRow _callBanners = Adw.SwitchRow.New();
+    private (bool Apps, bool Calls) _savedBanners;
     private readonly Gtk.Label _statusTitle;
     private readonly Gtk.Label _statusConnection;
     private readonly Adw.ActionRow _statusContactsRow;
@@ -30,7 +33,10 @@ public sealed class MainWindowController : IAsyncDisposable
     private readonly Gtk.Button _threadReplyButton;
     private readonly Gtk.Button _threadDeleteButton;
     private readonly Adw.StatusPage _callPage;
-    private readonly Adw.StatusPage _enrollmentPage;
+    private readonly Gtk.Box _enrollmentPage;
+    private readonly Gtk.Label _enrollmentTitle;
+    private readonly Gtk.Label _enrollmentDescription;
+    private readonly Gtk.ScrolledWindow _enrollmentScroll;
     private readonly Gtk.Label _enrollmentDetail;
     private readonly Gtk.Label _enrollmentName;
     private readonly Gtk.Label _enrollmentCode;
@@ -48,6 +54,8 @@ public sealed class MainWindowController : IAsyncDisposable
     private readonly Gtk.ListBox _notificationsList;
     private readonly Gtk.ListBox _messagesList;
     private readonly Gtk.ListBox _threadList;
+    private readonly Gtk.ScrolledWindow _threadScroll;
+    private int _messageRevision;
     private readonly Gtk.DropDown _appFilter;
     private readonly Gtk.Stack _notificationsStack;
     private readonly Gtk.Stack _messagesStack;
@@ -234,7 +242,7 @@ public sealed class MainWindowController : IAsyncDisposable
         statusClamp.SetChild(statusPage);
 
         Gtk.ScrolledWindow statusScrolled = Gtk.ScrolledWindow.New();
-        statusScrolled.SetPolicy(Gtk.PolicyType.Never, Gtk.PolicyType.Automatic);
+        statusScrolled.SetPolicy(Gtk.PolicyType.Never, Gtk.PolicyType.External);
         statusScrolled.SetChild(statusClamp);
         statusScrolled.SetVexpand(true);
 
@@ -264,7 +272,7 @@ public sealed class MainWindowController : IAsyncDisposable
         _contactsList.SetMarginBottom(12);
 
         Gtk.ScrolledWindow contactsScrolled = Gtk.ScrolledWindow.New();
-        contactsScrolled.SetPolicy(Gtk.PolicyType.Never, Gtk.PolicyType.Automatic);
+        contactsScrolled.SetPolicy(Gtk.PolicyType.Never, Gtk.PolicyType.External);
         contactsScrolled.SetChild(_contactsList);
         contactsScrolled.SetVexpand(true);
 
@@ -319,7 +327,7 @@ public sealed class MainWindowController : IAsyncDisposable
         _notificationsList.SetMarginBottom(12);
 
         Gtk.ScrolledWindow scrolled = Gtk.ScrolledWindow.New();
-        scrolled.SetPolicy(Gtk.PolicyType.Never, Gtk.PolicyType.Automatic);
+        scrolled.SetPolicy(Gtk.PolicyType.Never, Gtk.PolicyType.External);
         scrolled.SetChild(_notificationsList);
         scrolled.SetVexpand(true);
 
@@ -361,7 +369,7 @@ public sealed class MainWindowController : IAsyncDisposable
         _messagesList.OnRowActivated += OnConversationRowActivated;
 
         Gtk.ScrolledWindow messagesScrolled = Gtk.ScrolledWindow.New();
-        messagesScrolled.SetPolicy(Gtk.PolicyType.Never, Gtk.PolicyType.Automatic);
+        messagesScrolled.SetPolicy(Gtk.PolicyType.Never, Gtk.PolicyType.External);
         messagesScrolled.SetChild(_messagesList);
         messagesScrolled.SetVexpand(true);
 
@@ -392,10 +400,10 @@ public sealed class MainWindowController : IAsyncDisposable
         _threadList.SetMarginEnd(12);
         _threadList.SetMarginBottom(12);
 
-        Gtk.ScrolledWindow threadScrolled = Gtk.ScrolledWindow.New();
-        threadScrolled.SetPolicy(Gtk.PolicyType.Never, Gtk.PolicyType.Automatic);
-        threadScrolled.SetChild(_threadList);
-        threadScrolled.SetVexpand(true);
+        _threadScroll = Gtk.ScrolledWindow.New();
+        _threadScroll.SetPolicy(Gtk.PolicyType.Never, Gtk.PolicyType.External);
+        _threadScroll.SetChild(_threadList);
+        _threadScroll.SetVexpand(true);
 
         _threadReplyButton = Gtk.Button.NewFromIconName("mail-reply-sender-symbolic");
         _threadReplyButton.AddCssClass("flat");
@@ -407,7 +415,7 @@ public sealed class MainWindowController : IAsyncDisposable
 
         Adw.Clamp threadClamp = Adw.Clamp.New();
         threadClamp.SetMaximumSize(560);
-        threadClamp.SetChild(threadScrolled);
+        threadClamp.SetChild(_threadScroll);
 
         Adw.HeaderBar threadHeader = Adw.HeaderBar.New();
         threadHeader.SetShowStartTitleButtons(false);
@@ -489,11 +497,21 @@ public sealed class MainWindowController : IAsyncDisposable
         aboutGroup.Add(aboutVersionRow);
         aboutGroup.Add(quitRow);
 
+        Adw.PreferencesGroup banners = Adw.PreferencesGroup.New();
+        banners.SetTitle(UiText.T("settings.banners"));
+        _appBanners.SetTitle(UiText.T("settings.app_banners"));
+        _appBanners.SetSubtitle(UiText.T("settings.app_banners_sub"));
+        _callBanners.SetTitle(UiText.T("settings.call_banners"));
+        _appBanners.Sensitive = _callBanners.Sensitive = false;
+        banners.Add(_appBanners);
+        banners.Add(_callBanners);
+
         Gtk.Box settingsBox = Gtk.Box.New(Gtk.Orientation.Vertical, 18);
         settingsBox.SetMarginTop(12);
         settingsBox.SetMarginBottom(24);
         settingsBox.SetMarginStart(12);
         settingsBox.SetMarginEnd(12);
+        settingsBox.Append(banners);
         settingsBox.Append(sessionGroup);
         settingsBox.Append(adapterGroup);
         settingsBox.Append(aboutGroup);
@@ -505,7 +523,7 @@ public sealed class MainWindowController : IAsyncDisposable
         settingsClamp.SetChild(settingsBox);
 
         Gtk.ScrolledWindow settingsScrolled = Gtk.ScrolledWindow.New();
-        settingsScrolled.SetPolicy(Gtk.PolicyType.Never, Gtk.PolicyType.Automatic);
+        settingsScrolled.SetPolicy(Gtk.PolicyType.Never, Gtk.PolicyType.External);
         settingsScrolled.SetChild(settingsClamp);
         settingsScrolled.SetVexpand(true);
 
@@ -640,22 +658,49 @@ public sealed class MainWindowController : IAsyncDisposable
 
         _enrollmentActions = Gtk.Box.New(Gtk.Orientation.Horizontal, 12);
         _enrollmentActions.SetHalign(Gtk.Align.Center);
-        _enrollmentActions.SetMarginTop(16);
+        _enrollmentActions.SetMarginTop(12);
+        _enrollmentActions.SetMarginBottom(24);
+
+        Gtk.Image phone = Gtk.Image.NewFromIconName("phone-apple-iphone-symbolic");
+        phone.SetPixelSize(64);
+        phone.AddCssClass("dim-label");
+        _enrollmentTitle = Gtk.Label.New(string.Empty);
+        _enrollmentTitle.AddCssClass("title-1");
+        _enrollmentTitle.SetJustify(Gtk.Justification.Center);
+        _enrollmentTitle.SetWrap(true);
+        _enrollmentDescription = Gtk.Label.New(string.Empty);
+        _enrollmentDescription.AddCssClass("dim-label");
+        _enrollmentDescription.SetJustify(Gtk.Justification.Center);
+        _enrollmentDescription.SetWrap(true);
+        _enrollmentDescription.SetWrapMode(Pango.WrapMode.WordChar);
+        _enrollmentDetail.SetWrapMode(Pango.WrapMode.WordChar);
+        _enrollmentDetail.SetMarginTop(8);
 
         Gtk.Box enrollmentBody = Gtk.Box.New(Gtk.Orientation.Vertical, 12);
-        enrollmentBody.SetHalign(Gtk.Align.Center);
+        enrollmentBody.SetValign(Gtk.Align.Center);
+        enrollmentBody.SetMarginTop(20);
+        enrollmentBody.SetMarginBottom(12);
         enrollmentBody.SetMarginStart(24);
         enrollmentBody.SetMarginEnd(24);
+        enrollmentBody.Append(phone);
+        enrollmentBody.Append(_enrollmentTitle);
+        enrollmentBody.Append(_enrollmentDescription);
         enrollmentBody.Append(_enrollmentDetail);
         enrollmentBody.Append(_enrollmentName);
         enrollmentBody.Append(_enrollmentCode);
         enrollmentBody.Append(_enrollmentTimer);
-        enrollmentBody.Append(_enrollmentActions);
 
-        _enrollmentPage = Adw.StatusPage.New();
-        _enrollmentPage.IconName = "phone-apple-iphone-symbolic";
-        _enrollmentPage.Title = "Gesher";
-        _enrollmentPage.SetChild(enrollmentBody);
+        Adw.Clamp enrollmentClamp = Adw.Clamp.New();
+        enrollmentClamp.SetMaximumSize(540);
+        enrollmentClamp.SetChild(enrollmentBody);
+        _enrollmentScroll = Gtk.ScrolledWindow.New();
+        _enrollmentScroll.SetPolicy(Gtk.PolicyType.Never, Gtk.PolicyType.External);
+        _enrollmentScroll.SetVexpand(true);
+        _enrollmentScroll.SetChild(enrollmentClamp);
+
+        _enrollmentPage = Gtk.Box.New(Gtk.Orientation.Vertical, 0);
+        _enrollmentPage.Append(_enrollmentScroll);
+        _enrollmentPage.Append(_enrollmentActions);
 
         _rootStack = Gtk.Stack.New();
         _rootStack.SetTransitionType(Gtk.StackTransitionType.Crossfade);
@@ -726,6 +771,7 @@ public sealed class MainWindowController : IAsyncDisposable
         try
         {
             await _client.StartWatchingAsync(cancellationToken);
+            _ = LoadBannersAsync(cancellationToken);
             SessionStateDto state = await _client.GetStateAsync(cancellationToken);
             CallStateDto call = await _client.GetCallStateAsync(cancellationToken);
             IReadOnlyList<NotificationDto> notifications =
@@ -822,7 +868,7 @@ public sealed class MainWindowController : IAsyncDisposable
             ReplaceNotifications([]);
         }
 
-        if (state.MessageCount == 0 && _messages.Count > 0)
+        if (state.MessageCount == 0)
         {
             ReplaceMessages([]);
         }
@@ -904,7 +950,13 @@ public sealed class MainWindowController : IAsyncDisposable
         }
 
         ClearEnrollmentActions();
-        _enrollmentPage.Title = EnrollmentPresenter.Title(mode);
+        string title = EnrollmentPresenter.Title(mode);
+        if (_enrollmentTitle.GetText() != title)
+        {
+            _enrollmentScroll.GetVadjustment().SetValue(0);
+            _enrollmentTitle.SetText(title);
+        }
+
         _enrollmentName.Visible = false;
         _enrollmentCode.Visible = false;
         _enrollmentTimer.Visible = false;
@@ -912,18 +964,18 @@ public sealed class MainWindowController : IAsyncDisposable
         switch (mode)
         {
             case EnrollmentPresenter.Mode.Waiting:
-                _enrollmentPage.Description = "Connect your iPhone to Gesher over Bluetooth.";
+                _enrollmentDescription.SetText("Connect your iPhone to Gesher over Bluetooth.");
                 _enrollmentDetail.SetLabel("Only one iPhone can be registered to this computer.");
                 AddEnrollmentButton("Connect phone", suggested: true, OnConnectClickedAsync);
                 break;
             case EnrollmentPresenter.Mode.Consent:
-                _enrollmentPage.Description = "Review what Gesher reads from your iPhone.";
+                _enrollmentDescription.SetText(UiText.T("enroll.review"));
                 _enrollmentDetail.SetLabel(EnrollmentPresenter.ConsentBody());
-                AddEnrollmentButton("Cancel", suggested: false, OnCancelEnrollmentClickedAsync, destructive: false);
-                AddEnrollmentButton("Continue", suggested: true, OnAcceptConsentClickedAsync);
+                AddEnrollmentButton(UiText.T("action.cancel"), suggested: false, OnCancelEnrollmentClickedAsync, destructive: false);
+                AddEnrollmentButton(UiText.T("action.continue"), suggested: true, OnAcceptConsentClickedAsync);
                 break;
             case EnrollmentPresenter.Mode.PairingWindow:
-                _enrollmentPage.Description = "Use the name and code below on your iPhone.";
+                _enrollmentDescription.SetText("Use the name and code below on your iPhone.");
                 _enrollmentDetail.SetLabel(EnrollmentPresenter.PairingInstructions(_state));
                 _enrollmentName.SetLabel(_state.TemporaryAdapterName ?? "Gesher");
                 _enrollmentName.Visible = true;
@@ -935,7 +987,7 @@ public sealed class MainWindowController : IAsyncDisposable
                 EnsureEnrollmentTimer();
                 break;
             case EnrollmentPresenter.Mode.ConfirmDevice:
-                _enrollmentPage.Description = _state.PendingDisplayName ?? "iPhone";
+                _enrollmentDescription.SetText(_state.PendingDisplayName ?? "iPhone");
                 _enrollmentDetail.SetLabel(EnrollmentPresenter.ConfirmBody(_state));
                 AddEnrollmentButton("Reject", suggested: false, OnRejectDeviceClickedAsync, destructive: true);
                 AddEnrollmentButton("Confirm", suggested: true, OnConfirmDeviceClickedAsync);
@@ -1349,6 +1401,7 @@ public sealed class MainWindowController : IAsyncDisposable
 
     private void ReplaceMessages(IReadOnlyList<MessageDto> items)
     {
+        _messageRevision++;
         _messages.Clear();
         _messages.AddRange(items);
         RenderMessages();
@@ -1371,6 +1424,7 @@ public sealed class MainWindowController : IAsyncDisposable
 
     private void UpsertMessage(MessageDto message)
     {
+        _messageRevision++;
         int index = _messages.FindIndex(m =>
             string.Equals(m.Handle, message.Handle, StringComparison.Ordinal));
         if (index >= 0)
@@ -1415,6 +1469,7 @@ public sealed class MainWindowController : IAsyncDisposable
         foreach (ConversationSummary item in conversations)
         {
             Adw.ActionRow row = Adw.ActionRow.New();
+            row.SetUseMarkup(false);
             row.SetTitle(item.Title);
             row.SetSubtitle(ConversationListPresenter.RowSubtitle(item, now));
             row.SetSubtitleLines(3);
@@ -1469,6 +1524,7 @@ public sealed class MainWindowController : IAsyncDisposable
         _openConversationKey = summary.Key;
         _threadPage.SetTitle(summary.Title);
         RenderThread(summary.Key);
+        ScrollToLatest();
         if (!string.Equals(_messagesNav.GetVisiblePageTag(), "thread", StringComparison.Ordinal))
         {
             _messagesNav.Push(_threadPage);
@@ -1487,14 +1543,27 @@ public sealed class MainWindowController : IAsyncDisposable
         {
             string who = ConversationListPresenter.ThreadAvatarText(message);
             Adw.ActionRow row = Adw.ActionRow.New();
+            row.SetUseMarkup(false);
             row.SetTitle(ConversationListPresenter.ThreadRowTitle(message));
             row.SetSubtitle(ConversationListPresenter.ThreadRowSubtitle(message, now));
-            row.SetTitleLines(4);
+            row.SetTitleLines(0);
             row.SetSubtitleLines(1);
             row.SetActivatable(false);
             Adw.Avatar avatar = Adw.Avatar.New(28, who, true);
             avatar.SetValign(Gtk.Align.Center);
-            row.AddPrefix(avatar);
+            if (message.IsOutgoing)
+            {
+                row.AddSuffix(avatar);
+                row.SetMarginStart(44);
+                row.SetHalign(Gtk.Align.End);
+            }
+            else
+            {
+                row.AddPrefix(avatar);
+                row.SetMarginEnd(44);
+                row.SetHalign(Gtk.Align.Start);
+            }
+
             _threadList.Append(row);
         }
 
@@ -1545,7 +1614,7 @@ public sealed class MainWindowController : IAsyncDisposable
             return;
         }
 
-        ShowComposeDialog(_openConversationKey);
+        ShowComposeDialog(_openConversationKey, _threadPage.GetTitle());
     }
 
     private async Task OnCallContactAsync(string number)
@@ -1576,7 +1645,7 @@ public sealed class MainWindowController : IAsyncDisposable
         }
     }
 
-    private void ShowComposeDialog(string recipient)
+    private void ShowComposeDialog(string recipient, string displayName)
     {
         if (string.IsNullOrWhiteSpace(recipient))
         {
@@ -1586,62 +1655,49 @@ public sealed class MainWindowController : IAsyncDisposable
             return;
         }
 
-        Gtk.Entry bodyEntry = Gtk.Entry.New();
-        bodyEntry.SetPlaceholderText(UiText.T("msg.compose_placeholder"));
-        bodyEntry.SetHexpand(true);
-        bodyEntry.SetMarginTop(8);
-        bodyEntry.SetMarginBottom(4);
-
-        string to = recipient;
-        Adw.AlertDialog dialog = Adw.AlertDialog.New(
-            UiText.T("msg.compose_title"),
-            recipient);
-        dialog.SetExtraChild(bodyEntry);
-        dialog.AddResponse("cancel", UiText.T("action.cancel"));
-        dialog.AddResponse("send", UiText.T("msg.send"));
-        dialog.SetResponseAppearance("send", Adw.ResponseAppearance.Suggested);
-        dialog.SetDefaultResponse("send");
-        dialog.SetCloseResponse("cancel");
-        void OnComposeResponse(Adw.AlertDialog sender, Adw.AlertDialog.ResponseSignalArgs args)
-        {
-            sender.OnResponse -= OnComposeResponse;
-            if (!string.Equals(args.Response, "send", StringComparison.Ordinal))
-            {
-                return;
-            }
-
-            string body = bodyEntry.GetText() ?? string.Empty;
-            _ = OnSendSmsAsync(to, body);
-        }
-
-        dialog.OnResponse += OnComposeResponse;
-        dialog.Present(_window);
-        bodyEntry.GrabFocus();
+        MessageComposer.Present(_window, displayName, recipient,
+            body => SendAndRefreshAsync(recipient, body));
     }
 
-    private async Task OnSendSmsAsync(string recipient, string body)
+    private async Task<bool> SendAndRefreshAsync(string recipient, string body)
     {
-        if (string.IsNullOrWhiteSpace(body))
+        if (!await _client.SendSmsAsync(recipient, body, CancellationToken.None))
         {
-            return;
+            return false;
         }
 
+        // A failed refresh must never invite a duplicate SMS.
         try
         {
-            bool ok = await _client.SendSmsAsync(recipient, body, CancellationToken.None);
-            if (!ok)
+            while (_state?.PhoneConnected == true)
             {
-                RunOnUi(() => ShowSimpleDialog(
-                    UiText.T("msg.send_failed_title"),
-                    UiText.T("msg.send_failed_body")));
+                int revision = _messageRevision;
+                var messages = await _client.GetMessagesAsync(CancellationToken.None);
+                if (revision != _messageRevision)
+                {
+                    continue;
+                }
+
+                ReplaceMessages(messages);
+                ScrollToLatest();
+                break;
             }
         }
         catch (Exception)
         {
-            RunOnUi(() => ShowSimpleDialog(
-                UiText.T("msg.send_failed_title"),
-                UiText.T("msg.send_failed_body")));
+            // The daemon keeps the confirmed message until the session is cleared.
         }
+
+        return true;
+    }
+
+    private void ScrollToLatest()
+    {
+        RunOnUi(() =>
+        {
+            Gtk.Adjustment adjustment = _threadScroll.GetVadjustment();
+            adjustment.SetValue(adjustment.GetUpper() - adjustment.GetPageSize());
+        });
     }
 
     private void ShowSimpleDialog(string title, string body)
@@ -1806,7 +1862,7 @@ public sealed class MainWindowController : IAsyncDisposable
             messageButton.AddCssClass("flat");
             messageButton.SetValign(Gtk.Align.Center);
             messageButton.Sensitive = number.Length > 0;
-            messageButton.OnClicked += (_, _) => ShowComposeDialog(number);
+            messageButton.OnClicked += (_, _) => ShowComposeDialog(number, title);
             row.AddSuffix(messageButton);
             _contactsList.Append(row);
         }
@@ -1872,6 +1928,56 @@ public sealed class MainWindowController : IAsyncDisposable
         }
         catch (Exception)
         {
+        }
+    }
+
+    private async Task LoadBannersAsync(CancellationToken token)
+    {
+        try
+        {
+            _savedBanners = await _client.GetDesktopBannersAsync(token);
+            _appBanners.Active = _savedBanners.Apps;
+            _callBanners.Active = _savedBanners.Calls;
+            _appBanners.OnNotify += OnBannerNotify;
+            _callBanners.OnNotify += OnBannerNotify;
+            _appBanners.Sensitive = _callBanners.Sensitive = true;
+        }
+        catch (Exception)
+        {
+            _appBanners.SetSubtitle(UiText.T("settings.banners_error"));
+        }
+    }
+
+    private void OnBannerNotify(GObject.Object sender, GObject.Object.NotifySignalArgs args)
+    {
+        if (args.Pspec?.GetName() == "active" && _appBanners.Sensitive && _callBanners.Sensitive)
+        {
+            _ = SaveBannersAsync();
+        }
+    }
+
+    private async Task SaveBannersAsync()
+    {
+        _appBanners.Sensitive = _callBanners.Sensitive = false;
+        try
+        {
+            var next = (_appBanners.Active, _callBanners.Active);
+            if (!await _client.SetDesktopBannersAsync(next.Item1, next.Item2, CancellationToken.None))
+            {
+                throw new InvalidOperationException();
+            }
+
+            _savedBanners = next;
+        }
+        catch (Exception)
+        {
+            _appBanners.Active = _savedBanners.Apps;
+            _callBanners.Active = _savedBanners.Calls;
+            ShowSimpleDialog(UiText.T("settings.banners"), UiText.T("settings.banners_error"));
+        }
+        finally
+        {
+            _appBanners.Sensitive = _callBanners.Sensitive = true;
         }
     }
 

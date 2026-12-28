@@ -15,9 +15,11 @@ public sealed class FixedMessageClient : IMessageClient
         return Task.FromResult(_messages);
     }
 
+    public bool SendResult { get; init; }
+
     public Task<bool> SendSmsAsync(string recipient, string body, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        return Task.FromResult(false);
+        return Task.FromResult(SendResult);
     }
 }

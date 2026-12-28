@@ -19,8 +19,8 @@ mkdir -p \
   "${STAGE}/etc/apparmor.d"
 
 echo "Publishing framework-dependent binaries..."
-dotnet publish "${ROOT}/src/Gesher.Daemon/Gesher.Daemon.csproj" -c Release -r linux-x64 --self-contained false -o "${STAGE}/usr/lib/gesher"
-dotnet publish "${ROOT}/src/Gesher.App/Gesher.App.csproj" -c Release -r linux-x64 --self-contained false -o "${STAGE}/usr/lib/gesher"
+dotnet publish "${ROOT}/src/Gesher.Daemon/Gesher.Daemon.csproj" -c Release -r linux-x64 --self-contained false -p:PathMap="${ROOT}=/_" -o "${STAGE}/usr/lib/gesher"
+dotnet publish "${ROOT}/src/Gesher.App/Gesher.App.csproj" -c Release -r linux-x64 --self-contained false -p:PathMap="${ROOT}=/_" -o "${STAGE}/usr/lib/gesher"
 
 install -m 0755 "${ROOT}/scripts/configure-ancs-ble.sh" "${STAGE}/usr/lib/gesher/scripts/configure-ancs-ble.sh"
 install -m 0755 "${ROOT}/scripts/advertise-ancs-solicit.sh" "${STAGE}/usr/lib/gesher/scripts/advertise-ancs-solicit.sh"
@@ -55,6 +55,12 @@ while IFS= read -r -d '' icon; do
   mkdir -p "$(dirname "${dest}")"
   install -m 0644 "${icon}" "${dest}"
 done < <(find "${ROOT}/packaging/icons" -type f \( -name '*.png' -o -name '*.svg' \) -print0)
+
+# Stale build output can still embed the local checkout path.
+if grep -rqaF "${ROOT}/" "${STAGE}"; then
+  echo "error: package contains the local build path; clean bin/obj and retry" >&2
+  exit 1
+fi
 
 SIZE_KB="$(du -sk "${STAGE}/usr" | awk '{print $1}')"
 cat > "${STAGE}/DEBIAN/control" <<EOF

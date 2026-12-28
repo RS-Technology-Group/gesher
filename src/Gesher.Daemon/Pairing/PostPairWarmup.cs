@@ -7,7 +7,6 @@ namespace Gesher.Daemon.Pairing;
 
 public sealed class PostPairWarmup : IPostPairWarmup
 {
-    private readonly IMessageClient _messages;
     private readonly ICallAudioRouter _callAudio;
     private readonly IAncsClient _ancs;
     private readonly IAncsSolicitAdvertiser _ancsSolicit;
@@ -18,7 +17,6 @@ public sealed class PostPairWarmup : IPostPairWarmup
     private readonly ILogger<PostPairWarmup> _logger;
 
     public PostPairWarmup(
-        IMessageClient messages,
         ICallAudioRouter callAudio,
         IAncsClient ancs,
         IAncsSolicitAdvertiser ancsSolicit,
@@ -28,7 +26,6 @@ public sealed class PostPairWarmup : IPostPairWarmup
         BluezMapClientProfile mapClientProfile,
         ILogger<PostPairWarmup> logger)
     {
-        _messages = messages ?? throw new ArgumentNullException(nameof(messages));
         _callAudio = callAudio ?? throw new ArgumentNullException(nameof(callAudio));
         _ancs = ancs ?? throw new ArgumentNullException(nameof(ancs));
         _ancsSolicit = ancsSolicit ?? throw new ArgumentNullException(nameof(ancsSolicit));
@@ -110,15 +107,6 @@ public sealed class PostPairWarmup : IPostPairWarmup
         catch (Exception ex)
         {
             _logger.LogInformation("Post-pair ANCS start deferred ({ErrorType})", ex.GetType().Name);
-        }
-
-        try
-        {
-            _ = await _messages.SendSmsAsync("000", "Gesher post-pair MAP probe", cancellationToken);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogInformation("Post-pair MAP/SMS probe failed ({ErrorType})", ex.GetType().Name);
         }
 
         try

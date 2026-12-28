@@ -107,6 +107,61 @@ public sealed class ExclusivePhoneIntegrationTests
     }
 
     [Fact]
+    public async Task SessionBus_SentSmsAppearsInGetMessages()
+    {
+        await using IntegrationFixture fixture = await IntegrationFixture.CreateAsync(sendResult: true);
+        await fixture.EnrollRegisteredAsync(RegisteredAddress, "Test");
+        fixture.Session.SetConnected(true);
+        SessionController controller = fixture.Controller;
+        controller.Contacts.Book.ReplaceAll([new Contact("Test", ["5550100"])]);
+        SessionStateMapper mapper = new(controller.Enrollment, controller.SessionState,
+            controller.Authorization, controller.Contacts.Book, controller.Messages.Inbox,
+            controller.Notifications, new FixedAdapterClassReader(new Gesher.Core.Adapters.AdapterClass(0)));
+        await using GesherSessionDBusHost host = new(controller, mapper, fixture.Daemon.Address);
+        await host.StartAsync(CancellationToken.None);
+        using DBusConnection client = new(fixture.Daemon.Address);
+        await client.ConnectAsync();
+        MessageBuffer send;
+        {
+            using MessageWriter writer = client.GetMessageWriter();
+            writer.WriteMethodCallHeader(destination: SessionDBusNames.Service, path: SessionDBusNames.Path,
+                @interface: SessionDBusNames.Interface, member: "SendSms", signature: "ss");
+            writer.WriteString("555-0100");
+            writer.WriteString("Test 🙂");
+            send = writer.CreateMessage();
+        }
+
+        Assert.True(await client.CallMethodAsync(send,
+            static (Message message, object? _) => message.GetBodyReader().ReadBool(), null));
+        MessageBuffer read;
+        {
+            using MessageWriter writer = client.GetMessageWriter();
+            writer.WriteMethodCallHeader(destination: SessionDBusNames.Service, path: SessionDBusNames.Path,
+                @interface: SessionDBusNames.Interface, member: "GetMessages");
+            read = writer.CreateMessage();
+        }
+
+        var item = await client.CallMethodAsync(read, static (Message message, object? _) =>
+        {
+            Reader reader = message.GetBodyReader();
+            ArrayEnd end = reader.ReadArrayStart(DBusType.Struct);
+            Assert.True(reader.HasNext(end));
+            reader.AlignStruct();
+            return new MessageDto
+            {
+                Handle = reader.ReadString(),
+                SenderAddress = reader.ReadString(),
+                DisplayName = reader.ReadString(),
+                Body = reader.ReadString()
+            };
+        }, null);
+        Assert.True(item.IsOutgoing);
+        Assert.Equal("5550100", item.SenderAddress);
+        Assert.Equal("Test", item.DisplayName);
+        Assert.Equal("Test 🙂", item.Body);
+    }
+
+    [Fact]
     public async Task SessionBus_SecondClientCanReadAndClearSyntheticSession()
     {
         await using IntegrationFixture fixture = await IntegrationFixture.CreateAsync();
@@ -138,6 +193,45 @@ public sealed class ExclusivePhoneIntegrationTests
     }
 
     [Fact]
+    public async Task DesktopBanners_PersistIndependentlyAndLeaveInAppEventsIntact()
+    {
+        DirectoryInfo root = Directory.CreateTempSubdirectory();
+        try
+        {
+            string path = Path.Combine(root.FullName, "catalog.json");
+            await using IntegrationFixture fixture = await IntegrationFixture.CreateAsync(catalogPath: path);
+            SessionController session = fixture.Controller;
+            using DBusConnection desktop = new(fixture.Daemon.Address);
+            await desktop.ConnectAsync();
+            FakeDesktop notifications = new();
+            desktop.AddMethodHandler(notifications);
+            await desktop.RequestNameAsync("org.freedesktop.Notifications", RequestNameOptions.Default);
+            await using Gesher.Daemon.Notifications.FreedesktopNotificationPublisher publisher = new(
+                session.Notifications, session.Calls, session, new FixedScreenLockProbe(false), fixture.Daemon.Address);
+            await publisher.StartAsync(CancellationToken.None);
+            using CancellationTokenSource timeout = new(TimeSpan.FromSeconds(8));
+
+            await session.SetDesktopBannersAsync(new(true, false), timeout.Token);
+            AppCatalog restored = new();
+            await new FileAppCatalogStore(path).LoadIntoAsync(restored, timeout.Token);
+            Assert.Equal(new DesktopBanners(true, false), restored.Banners);
+            session.Calls.NotifyIncoming("Caller");
+            Assert.False(notifications.Bodies.Reader.TryRead(out _));
+            Assert.True(session.Notifications.TryAdd(new(1, 0, "test.app", "Test", "Visible", DateTimeOffset.UtcNow)));
+            Assert.Contains("Visible", (await notifications.Bodies.Reader.ReadAsync(timeout.Token)).Body);
+            await session.SetDesktopBannersAsync(new(false, false), timeout.Token);
+            Assert.Equal(123u, await notifications.Closed.Task.WaitAsync(timeout.Token));
+            Assert.True(session.Notifications.TryAdd(new(2, 0, "test.app", "Test", "Silent", DateTimeOffset.UtcNow)));
+            Assert.Equal(2, session.NotificationCount);
+            Assert.False(notifications.Bodies.Reader.TryRead(out _));
+        }
+        finally
+        {
+            root.Delete(recursive: true);
+        }
+    }
+
+    [Fact]
     public async Task ScreenActivation_ClosesExistingPreviewAndMasksNextOne()
     {
         await using IntegrationFixture fixture = await IntegrationFixture.CreateAsync();
@@ -152,6 +246,12 @@ public sealed class ExclusivePhoneIntegrationTests
             session.Notifications, session.Calls, session, new FixedScreenLockProbe(false), fixture.Daemon.Address);
         await publisher.StartAsync(CancellationToken.None);
         using CancellationTokenSource timeout = new(TimeSpan.FromSeconds(8));
+        Assert.False(session.Notifications.Apps.Banners.Apps);
+        Assert.True(session.Notifications.Apps.Banners.Calls);
+        Assert.True(session.Notifications.TryAdd(new(10, 0, "test.app", "Title", "Silent", DateTimeOffset.UtcNow)));
+        Assert.Equal(1, session.NotificationCount);
+        Assert.False(notifications.Bodies.Reader.TryRead(out _));
+        session.Notifications.Apps.Banners = new(true, true);
         Assert.True(session.Notifications.TryAdd(new(11, 0, "test.app", "Title", "Synthetic", DateTimeOffset.UtcNow)));
         Assert.Contains("Synthetic", (await notifications.Bodies.Reader.ReadAsync(timeout.Token)).Body);
         FakeDesktop.Lock(desktop);
@@ -211,7 +311,7 @@ public sealed class ExclusivePhoneIntegrationTests
 
         public BluezDeviceEventWatcher Watcher { get; }
 
-        public static async Task<IntegrationFixture> CreateAsync()
+        public static async Task<IntegrationFixture> CreateAsync(bool sendResult = false, string? catalogPath = null)
         {
             PrivateDBusDaemon daemon = await PrivateDBusDaemon.StartAsync(CancellationToken.None);
             FakeBluezService bluez = new(daemon.Address);
@@ -252,7 +352,7 @@ public sealed class ExclusivePhoneIntegrationTests
                 new FixedResourceProbe(ResourceKind.Notifications, AuthorizationStatus.Unavailable)
             ]);
             ContactSyncService contacts = new(new FixedPhonebookClient(), new ContactBook());
-            MessageSyncService messages = new(new FixedMessageClient(), new MessageInbox());
+            MessageSyncService messages = new(new FixedMessageClient { SendResult = sendResult }, new MessageInbox());
             AncsNotificationService notifications = new(new NotificationInbox(), new AppCatalog());
             CallEventService calls = new(notifications, contacts, clock);
             SessionController controller = new(
@@ -268,7 +368,7 @@ public sealed class ExclusivePhoneIntegrationTests
                 new NullAncsClient(),
                 new NullCallAudioRouter(),
                 clock,
-                new FileAppCatalogStore(Path.Combine(Path.GetTempPath(), "gesher-apps-test.json")),
+                new FileAppCatalogStore(catalogPath ?? Path.Combine(Path.GetTempPath(), "gesher-apps-test.json")),
                 new NullBondManager());
             DeviceEventQueue queue = new();
             DeviceEventProcessor processor = new(registry, enrollment, controller);

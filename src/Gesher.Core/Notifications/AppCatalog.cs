@@ -1,7 +1,11 @@
 namespace Gesher.Core.Notifications;
 
+public sealed record DesktopBanners(bool Apps = false, bool Calls = true);
+
 public sealed class AppCatalog
 {
+    public DesktopBanners Banners { get; set; } = new();
+
     private readonly Dictionary<string, string> _names;
     private readonly HashSet<string> _blocked;
 

@@ -30,6 +30,7 @@ public sealed class FileAppCatalogStore
             return;
         }
 
+        catalog.Banners = stored.Banners ?? new();
         if (stored.Names is { Count: > 0 })
         {
             catalog.MergeNames(stored.Names);
@@ -41,7 +42,7 @@ public sealed class FileAppCatalogStore
         }
     }
 
-    public async Task SaveAsync(AppCatalog catalog, CancellationToken cancellationToken)
+    public async Task SaveAsync(AppCatalog catalog, CancellationToken cancellationToken, DesktopBanners? banners = null)
     {
         ArgumentNullException.ThrowIfNull(catalog);
         string? directory = Path.GetDirectoryName(_filePath);
@@ -52,16 +53,31 @@ public sealed class FileAppCatalogStore
 
         StoredApps stored = new()
         {
+            Banners = banners ?? catalog.Banners,
             Names = new Dictionary<string, string>(catalog.NamesSnapshot, StringComparer.OrdinalIgnoreCase),
             Blocked = catalog.BlockedSnapshot.ToList()
         };
 
-        await using FileStream stream = File.Create(_filePath);
-        await JsonSerializer.SerializeAsync(stream, stored, JsonOptions, cancellationToken);
+        string temp = $"{_filePath}.{Guid.NewGuid():N}.tmp";
+        try
+        {
+            await using (FileStream stream = new(temp, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            {
+                await JsonSerializer.SerializeAsync(stream, stored, JsonOptions, cancellationToken);
+            }
+
+            File.Move(temp, _filePath, overwrite: true);
+        }
+        finally
+        {
+            File.Delete(temp);
+        }
     }
 
     private sealed class StoredApps
     {
+        public DesktopBanners? Banners { get; set; }
+
         public Dictionary<string, string>? Names { get; set; }
 
         public List<string>? Blocked { get; set; }

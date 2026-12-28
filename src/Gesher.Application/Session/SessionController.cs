@@ -28,6 +28,7 @@ public sealed class SessionController
     private readonly IAncsClient _ancs;
     private readonly ICallAudioRouter _callAudio;
     private readonly IClock _clock;
+    private readonly SemaphoreSlim _catalogGate = new(1, 1);
     private readonly FileAppCatalogStore _appCatalogStore;
     private readonly IPostPairWarmup _postPairWarmup;
     private readonly IBondManager _bonds;
@@ -315,6 +316,24 @@ public sealed class SessionController
             .ToArray();
     }
 
+    public event Action? DesktopBannersChanged;
+
+    public async Task SetDesktopBannersAsync(DesktopBanners banners, CancellationToken cancellationToken)
+    {
+        await _catalogGate.WaitAsync(cancellationToken);
+        try
+        {
+            await _appCatalogStore.SaveAsync(_notifications.Apps, cancellationToken, banners);
+            _notifications.Apps.Banners = banners;
+        }
+        finally
+        {
+            _catalogGate.Release();
+        }
+
+        DesktopBannersChanged?.Invoke();
+    }
+
     public async Task<bool> SetNotificationAppBlockedAsync(
         string appIdentifier,
         bool blocked,
@@ -325,9 +344,17 @@ public sealed class SessionController
             return false;
         }
 
-        _notifications.Apps.SetBlocked(appIdentifier, blocked);
-        await _appCatalogStore.SaveAsync(_notifications.Apps, cancellationToken);
-        return true;
+        await _catalogGate.WaitAsync(cancellationToken);
+        try
+        {
+            _notifications.Apps.SetBlocked(appIdentifier, blocked);
+            await _appCatalogStore.SaveAsync(_notifications.Apps, cancellationToken);
+            return true;
+        }
+        finally
+        {
+            _catalogGate.Release();
+        }
     }
 
     public async Task<bool> AnswerCallAsync(CancellationToken cancellationToken)
@@ -397,12 +424,13 @@ public sealed class SessionController
 
     public Task<bool> SendSmsAsync(string recipient, string body, CancellationToken cancellationToken)
     {
-        if (!_sessionState.PhoneConnected)
+        if (!_sessionState.PhoneConnected || _registry.Current is not { } phone ||
+            !PhoneNumberNormalizer.TryNormalize(recipient, out string number))
         {
             return Task.FromResult(false);
         }
 
-        return _messages.SendSmsAsync(recipient, body, cancellationToken);
+        return _messages.SendSmsAsync(phone.DeviceId, number, body, _clock, cancellationToken);
     }
 
     public async Task RefreshAuthorizationAsync(CancellationToken cancellationToken)

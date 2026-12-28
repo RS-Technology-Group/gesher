@@ -102,6 +102,15 @@ public sealed class GesherSessionDBusHost : IPathMethodHandler, IAsyncDisposable
           <method name="GetMessages">
             <arg direction="out" type="a(ssssxb)" name="messages"/>
           </method>
+          <method name="GetDesktopBanners">
+            <arg direction="out" type="b" name="apps"/>
+            <arg direction="out" type="b" name="calls"/>
+          </method>
+          <method name="SetDesktopBanners">
+            <arg direction="in" type="b" name="apps"/>
+            <arg direction="in" type="b" name="calls"/>
+            <arg direction="out" type="b" name="accepted"/>
+          </method>
           <method name="GetNotificationApps">
             <arg direction="out" type="a(ssb)" name="apps"/>
           </method>
@@ -259,12 +268,13 @@ public sealed class GesherSessionDBusHost : IPathMethodHandler, IAsyncDisposable
             "SendSms" => signature == "ss",
             "DismissNotification" => signature == "u",
             "MarkConversationRead" => signature == "as",
+            "SetDesktopBanners" => signature == "bb",
             "SetNotificationAppBlocked" => signature == "sb",
             "GetState" or "RequestConnect" or "AcceptConsent" or "CancelEnrollment"
                 or "ConfirmDevice" or "RejectDevice" or "Disconnect" or "Reconnect"
                 or "ForgetPhone" or "RefreshAuthorization" or "GetContactCount"
                 or "GetContacts" or "GetMessageCount" or "ClearMemory" or "GetCallState"
-                or "GetNotifications" or "GetMessages" or "GetNotificationApps"
+                or "GetNotifications" or "GetMessages" or "GetNotificationApps" or "GetDesktopBanners"
                 or "AnswerCall" or "RejectCall" => signature.Length == 0,
             _ => false
         };
@@ -388,6 +398,22 @@ public sealed class GesherSessionDBusHost : IPathMethodHandler, IAsyncDisposable
                     case "GetMessages":
                         ReplyMessages(context, CaptureMessages());
                         break;
+                    case "GetDesktopBanners":
+                    {
+                        var banners = _controller.Notifications.Apps.Banners;
+                        using MessageWriter writer = context.CreateReplyWriter("bb");
+                        writer.WriteBool(banners.Apps);
+                        writer.WriteBool(banners.Calls);
+                        context.Reply(writer.CreateMessage());
+                        break;
+                    }
+                    case "SetDesktopBanners":
+                    {
+                        Reader body = context.Request.GetBodyReader();
+                        await _controller.SetDesktopBannersAsync(new(body.ReadBool(), body.ReadBool()), context.RequestAborted);
+                        ReplyBool(context, true);
+                        break;
+                    }
                     case "GetNotificationApps":
                         ReplyNotificationApps(context, _controller.ListNotificationApps());
                         break;

@@ -1,10 +1,13 @@
 using Gesher.Application.Ports;
 using Gesher.Core.Messages;
+using Gesher.Core.Devices;
 
 namespace Gesher.Application.Messages;
 
 public sealed class MessageSyncService
 {
+    private readonly object _sendGate = new();
+    private long _generation;
     private readonly IMessageClient _client;
     private readonly MessageInbox _inbox;
 
@@ -59,15 +62,48 @@ public sealed class MessageSyncService
 
     public void Clear()
     {
-        if (_inbox.Count == 0)
+        lock (_sendGate)
         {
-            return;
+            // Invalidate pending sends even when this is the first message.
+            _generation++;
+            if (_inbox.Count == 0)
+            {
+                return;
+            }
+
+            _inbox.Clear();
         }
 
-        _inbox.Clear();
         Changed?.Invoke();
     }
 
-    public Task<bool> SendSmsAsync(string recipient, string body, CancellationToken cancellationToken) =>
-        _client.SendSmsAsync(recipient, body, cancellationToken);
+    public async Task<bool> SendSmsAsync(DeviceId deviceId, string recipient, string body,
+        IClock clock, CancellationToken cancellationToken)
+    {
+        long generation;
+        lock (_sendGate)
+        {
+            generation = _generation;
+        }
+
+        if (!await _client.SendSmsAsync(recipient, body, cancellationToken))
+        {
+            return false;
+        }
+
+        lock (_sendGate)
+        {
+            if (generation != _generation)
+            {
+                return true;
+            }
+
+            _inbox.TryAdd(new IncomingMessage(deviceId, $"sent:{Guid.NewGuid():N}", recipient,
+                body.Trim(), clock.UtcNow, isGroupUnknown: false));
+        }
+
+        // Only signal the count change. The sending UI reads the body via GetMessages.
+        Changed?.Invoke();
+        return true;
+    }
 }
