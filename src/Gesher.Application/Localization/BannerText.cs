@@ -21,6 +21,7 @@ public static class BannerText
     public static string NewMessage => Pick("New message", "Nova mensagem");
     public static string UnknownSender => Pick("Unknown", "Desconhecido");
     public static string UnknownCaller => Pick("Unknown caller", "Chamador desconhecido");
+    public static string Phone => Pick("Phone", "Telefone");
     public static string IncomingCall => Pick("Incoming call", "Recebendo chamada");
     public static string OnCall => Pick("On call", "Em chamada");
     public static string MissedCall => Pick("Missed call", "Chamada perdida");

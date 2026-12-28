@@ -22,7 +22,7 @@ find "$dir" -maxdepth 1 -type f -printf . | wc -c
 ## Desktop and diagnostics
 
 - Send synthetic app and call alerts to the test desktop. Verify previews when unlocked and a local session is positively identified. Check masking when locked, inactive or unresolved.
-- Lock with an existing preview open. Check banners and history separately. Verify no caller, message content or actionable call controls appear on new locked banners. GNOME can hide details on its own, so a locked screen alone does not prove masking by Gesher. After unlocking, check in the notification list that alerts received while locked say only "New notification". Unlock and repeat.
+- Lock with an existing preview open. Check banners and history separately. Verify no caller, message content or actionable call controls appear on new locked banners. GNOME can hide details on its own, so a locked screen alone does not prove masking by Gesher. After unlocking, check in the notification list that alerts received while locked say only "New notification" (Portuguese: "Nova notificação"). Unlock and repeat.
 - Confirm the synthetic support report omits identifiers. Run `bash tests/scripts/diagnostic-privacy.sh` for the isolated script regression.
 - Record any remaining same-user risks separately. This check cannot certify absence of content from swap or hibernation.
 

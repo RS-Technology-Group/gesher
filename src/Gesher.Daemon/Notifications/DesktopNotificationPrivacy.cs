@@ -1,10 +1,10 @@
-namespace Gesher.Contracts.Text;
+using Gesher.Application.Localization;
+using Gesher.Contracts.Text;
 
-public static class DesktopNotificationPrivacy
+namespace Gesher.Daemon.Notifications;
+
+internal static class DesktopNotificationPrivacy
 {
-    public const string LockedAppBody = "New notification";
-    public const string LockedCallSummary = "Phone";
-
     public static (string Summary, string Body) ForApp(
         bool screenLocked,
         string appDisplayName,
@@ -19,7 +19,7 @@ public static class DesktopNotificationPrivacy
 
         if (screenLocked)
         {
-            return (safeApp, LockedAppBody);
+            return (safeApp, BannerText.NewNotifications(1));
         }
 
         string safeSummary = PlainText.Sanitize(summary);
@@ -40,13 +40,13 @@ public static class DesktopNotificationPrivacy
         string safeBody = PlainText.Sanitize(body);
         if (screenLocked)
         {
-            return (LockedCallSummary, string.IsNullOrWhiteSpace(safeBody) ? "Incoming call" : safeBody);
+            return (BannerText.Phone, string.IsNullOrWhiteSpace(safeBody) ? BannerText.IncomingCall : safeBody);
         }
 
         string safeCaller = PlainText.Sanitize(callerLabel);
         if (string.IsNullOrWhiteSpace(safeCaller))
         {
-            safeCaller = LockedCallSummary;
+            safeCaller = BannerText.Phone;
         }
 
         return (safeCaller, safeBody);
