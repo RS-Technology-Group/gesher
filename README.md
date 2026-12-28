@@ -45,6 +45,8 @@ systemctl --user enable --now gesher.service
 
 Then launch **Gesher** from the app menu (or `/usr/lib/gesher/Gesher.App`). Close the window to keep it in the tray.
 
+The checksum detects a damaged download. It does not prove who built the package. The current 0.1.0 release is not signed. [SECURITY.md](SECURITY.md#verifying-releases) explains how to verify signed releases.
+
 Optional one-time BlueZ prep (forget/re-pair after ANCS script):
 
 ```bash
@@ -66,6 +68,8 @@ Review output before sharing. Remove Bluetooth addresses, device names and other
 Troubleshooting: [docs/troubleshooting.md](docs/troubleshooting.md).
 
 ## Development
+
+Building requires .NET SDK 11.0.101, pinned in `global.json` for repeatable packages, and the .NET 10 runtime for the tests. Gesher targets .NET 10, which Ubuntu 26.04 provides.
 
 ```bash
 dotnet restore Gesher.slnx --locked-mode

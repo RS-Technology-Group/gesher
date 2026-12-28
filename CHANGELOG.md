@@ -9,6 +9,8 @@
 - Build the Debian package reproducibly from locked dependencies and include license notices.
 - Require clean Lintian results and test package install, upgrade and removal in CI.
 - Restart enabled user services on upgrade and stop them on removal.
+- Generate dependency inventories, checksums and build information with each release candidate. Add offline signing and verification.
+- Pin the .NET 11 SDK for builds. Gesher still targets and runs on .NET 10.
 
 ## 0.1.0
 

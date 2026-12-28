@@ -66,3 +66,24 @@ A same-user UID check alone cannot distinguish desktop clients. Directed signals
 Restore audits all dependencies at low severity and above. CI rejects any reported advisory, failed query or unexpected audit output. Gitleaks scans fetched history and the checkout. It does not detect every personal identifier.
 
 The private repository previously rejected CodeQL uploads because code scanning was unavailable. CI runs C# analysis and checks the local SARIF for findings. Before release, verify successful analysis and upload with code scanning available, review alerts and record the result. Local checks alone do not clear this gate.
+
+## Verifying releases
+
+Releases are signed with this OpenPGP key, `Gesher Releases <infra@rsouza.dev>`, valid until 2028-12-26:
+
+```text
+BB1C D50D 2D0F 51F3 A705  9F3F 5611 7BC6 6E71 AD33
+```
+
+The current 0.1.0 release predates this key and is unsigned. Do not trust a signature made with any other key.
+
+For a signed release, download all of its files into an empty directory. Get the public key from `packaging/release-key.asc` and compare its fingerprint with the one above:
+
+```bash
+gpg --show-keys --with-fingerprint release-key.asc
+gpg --import release-key.asc
+gpg --verify SHA256SUMS.asc SHA256SUMS
+sha256sum --check --strict SHA256SUMS
+```
+
+Install only if the signature is good, its primary key fingerprint matches and every checksum passes. GnuPG may warn that the key is not certified. The fingerprint comparison covers that. Repository users can run `scripts/verify-release.sh`, which performs these checks and rejects extra files.

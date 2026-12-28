@@ -1,0 +1,40 @@
+# Builds an unsigned candidate for review. It cannot sign, tag or publish.
+name: release-candidate
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  candidate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          # SDK pinned by global.json. Tests run on .NET 10.
+          dotnet-version: |
+            10.0.x
+            11.0.101
+      - name: Install Lintian
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends lintian
+      - name: Restore
+        run: dotnet restore Gesher.slnx --locked-mode
+      - name: Build and test
+        run: |
+          dotnet build Gesher.slnx --configuration Release --no-restore
+          dotnet test Gesher.slnx --configuration Release --no-build
+      - name: Build candidate
+        run: scripts/build-release.sh
+      - name: Test package in a container
+        run: tests/packaging/test-deb.sh artifacts/release/gesher_*_amd64.deb
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-candidate-${{ github.sha }}
+          path: artifacts/release/
+          if-no-files-found: error
+          retention-days: 14
