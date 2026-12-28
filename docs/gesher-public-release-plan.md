@@ -3,9 +3,9 @@
 **Data:** 26/12/2026  
 **Organização:** RS Technology Group LLC  
 **Repositório:** https://github.com/RS-Technology-Group/gesher  
-**Referência da auditoria:** main @ 1dd87a31a3272d140ab603ca2d113cc77a91994c  
+**Referência da auditoria:** main @ 1f63aab (referência equivalente após a limpeza)
 **Estado inicial:** NO-GO, repositório privado  
-**Release existente:** v0.1.0, experimental, .deb amd64 + SHA256SUMS
+**Release existente:** v0.1.0, experimental, anexos retirados na limpeza
 
 ## 1. Instruções ao Codex
 
@@ -48,13 +48,13 @@ Evidências de CI:
 
 P0 = bloqueador de publicação. P1 = tratar antes da decisão de lançamento ou formalizar risco residual. Não são classificações CVSS nem alegação de exploração confirmada.
 
-**Revisão de 27/12/2026** na branch `feat/remove-custom-app-icons`, commit `01527b0`. Implementado indica código presente na branch. A validação em hardware, a integração na `main` e a autorização de publicação são etapas separadas. Consulte as [evidências e PRs](project-status.md#branches-e-prs).
+**Revisão de 27/12/2026** na branch `feat/remove-custom-app-icons`, commit `0d733f5`. Implementado indica código presente na branch. A validação em hardware, a integração na `main` e a autorização de publicação são etapas separadas. Consulte as [evidências e PRs](project-status.md#branches-e-prs).
 
 Atualize a coluna Estado e a lista de cada GS ao concluir uma etapa. Marque somente o que tiver evidência e mantenha os critérios de publicação na seção 5 separados.
 
 | ID | Prioridade | Achado | Fase | Estado |
 |---|---|---|---|---|
-| GS-001 | P0 | Identificadores pessoais em código e histórico | 1 + gate final | Adiado |
+| GS-001 | P0 | Identificadores pessoais em código e histórico | 1 + gate final | Limpeza aplicada, refs internas pendentes |
 | GS-002 | P0 | Transferências OBEX usam arquivos temporários de conteúdo sensível | 2 | Implementado |
 | GS-003 | P0 | Verificação de tela bloqueada falha aberta | 2 | Implementado |
 | GS-004 | P0 | CI, mutação e CodeQL falham; auditoria de dependências pode falhar aberta | 1 | CI corrigido |
@@ -72,7 +72,11 @@ Atualize a coluna Estado e a lista de cada GS ao concluir uma etapa. Marque some
 ### GS-001: higiene de código e histórico
 
 - [x] Sanitizar a árvore atual.
-- [ ] Tratar histórico, referências e pacote antigo antes da publicação.
+- [x] Auditar referências e artefatos e [ensaiar a limpeza](project-status.md#gs-001-limpeza-do-histórico) em cópia isolada.
+- [x] Obter aprovação para a reescrita, verificar backup durável e atualizar branches e tag no mesmo repositório.
+- [x] Retirar o pacote antigo e o checksum correspondente da release privada com autorização.
+- [x] Validar o clone padrão, a tag e as branches. Auditar as refs de PRs separadamente.
+- [ ] Tratar o histórico antigo em `refs/pull/1/head`, o e-mail nos merges de teste dos PRs #2 a #12 e o acesso aos SHAs antigos. Repetir a auditoria antes da publicação.
 
 Evidências: scripts/configure-ancs-ble.sh:49,51; scripts/capture-call-audio.sh:4; scripts/watch-call.sh:5; docs/roadmap.md:94,101,104,109; tests/Gesher.Core.Tests/coverage/gate-.json; alguns fixtures de testes.
 
