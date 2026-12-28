@@ -8,8 +8,7 @@ Version 0.2.0 is experimental and ships without an external beta. These checks r
 
 - Validate installation and upgrades on a [clean desktop](testing/vm-smoke.md) with a real Bluetooth adapter.
 - Check reconnect after sleep, notification clicks on the matching item and lock-screen privacy, including calls.
-- Record SMS delivery results against a specific build.
-- Test calls in sequence, audio recovery after hangup and isolation from a second phone.
+- Test audio recovery after longer call sequences and isolation from a second phone.
 - Check temporary transfer cleanup and [desktop accessibility](testing/a11y-manual.md).
 - Gather feedback from a small group of testers with different Bluetooth adapters.
 
