@@ -11,7 +11,7 @@ public sealed class FakeBluezService : IAsyncDisposable
     private const string DeviceInterface = "org.bluez.Device1";
     private const string AgentManagerInterface = "org.bluez.AgentManager1";
     private const string AgentManagerPath = "/org/bluez";
-    private const string AdapterPath = "/org/bluez/hci0";
+    private readonly string _adapterPath;
 
     private readonly DBusConnection _connection;
     private readonly Dictionary<string, FakeDevice> _devices = new(StringComparer.Ordinal);
@@ -22,9 +22,10 @@ public sealed class FakeBluezService : IAsyncDisposable
     private bool _pairable;
     private bool _started;
 
-    public FakeBluezService(string busAddress)
+    public FakeBluezService(string busAddress, string adapterPath = "/org/bluez/hci0")
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(busAddress);
+        _adapterPath = adapterPath;
         _connection = new DBusConnection(busAddress);
         _root = new RootHandler(this);
         _tree = new TreeHandler(this);
@@ -116,7 +117,7 @@ public sealed class FakeBluezService : IAsyncDisposable
 
             if (string.Equals(iface, AdapterInterface, StringComparison.Ordinal) &&
                 string.Equals(member, "RemoveDevice", StringComparison.Ordinal) &&
-                path == AdapterPath)
+                path == _adapterPath)
             {
                 Reader reader = request.GetBodyReader();
                 string devicePath = reader.ReadObjectPathAsString();
@@ -177,7 +178,7 @@ public sealed class FakeBluezService : IAsyncDisposable
 
     private VariantValue GetProperty(string path, string iface, string property)
     {
-        if (path == AdapterPath && iface == AdapterInterface)
+        if (path == _adapterPath && iface == AdapterInterface)
         {
             return property switch
             {
@@ -207,7 +208,7 @@ public sealed class FakeBluezService : IAsyncDisposable
 
     private void SetProperty(string path, string iface, string property, VariantValue value)
     {
-        if (path != AdapterPath || iface != AdapterInterface)
+        if (path != _adapterPath || iface != AdapterInterface)
         {
             throw new InvalidOperationException($"Cannot set {path} {iface}.{property}");
         }
@@ -230,40 +231,47 @@ public sealed class FakeBluezService : IAsyncDisposable
 
     private void ReplyManagedObjects(MethodContext context)
     {
-        using MessageWriter writer = context.CreateReplyWriter("a{oa{sa{sv}}}");
-        ArrayStart objectsStart = writer.WriteDictionaryStart();
-        WriteObject(writer, AdapterPath, new Dictionary<string, Dictionary<string, VariantValue>>(StringComparer.Ordinal)
+        MessageWriter writer = context.CreateReplyWriter("a{oa{sa{sv}}}");
+        try
         {
-            [AdapterInterface] = new Dictionary<string, VariantValue>(StringComparer.Ordinal)
+            ArrayStart objectsStart = writer.WriteDictionaryStart();
+            WriteObject(ref writer, _adapterPath, new Dictionary<string, Dictionary<string, VariantValue>>(StringComparer.Ordinal)
             {
-                ["Alias"] = VariantValue.String(_alias),
-                ["Discoverable"] = VariantValue.Bool(_discoverable),
-                ["Pairable"] = VariantValue.Bool(_pairable),
-                ["Class"] = VariantValue.UInt32(0x7c010c)
-            }
-        });
-
-        foreach ((string path, FakeDevice device) in _devices)
-        {
-            WriteObject(writer, path, new Dictionary<string, Dictionary<string, VariantValue>>(StringComparer.Ordinal)
-            {
-                [DeviceInterface] = new Dictionary<string, VariantValue>(StringComparer.Ordinal)
+                [AdapterInterface] = new Dictionary<string, VariantValue>(StringComparer.Ordinal)
                 {
-                    ["Alias"] = VariantValue.String(device.Alias),
-                    ["Name"] = VariantValue.String(device.Alias),
-                    ["Paired"] = VariantValue.Bool(device.Paired),
-                    ["Connected"] = VariantValue.Bool(device.Connected),
-                    ["Address"] = VariantValue.String(device.Address)
+                    ["Alias"] = VariantValue.String(_alias),
+                    ["Discoverable"] = VariantValue.Bool(_discoverable),
+                    ["Pairable"] = VariantValue.Bool(_pairable),
+                    ["Class"] = VariantValue.UInt32(0x7c010c)
                 }
             });
-        }
 
-        writer.WriteDictionaryEnd(objectsStart);
-        context.Reply(writer.CreateMessage());
+            foreach ((string path, FakeDevice device) in _devices)
+            {
+                WriteObject(ref writer, path, new Dictionary<string, Dictionary<string, VariantValue>>(StringComparer.Ordinal)
+                {
+                    [DeviceInterface] = new Dictionary<string, VariantValue>(StringComparer.Ordinal)
+                    {
+                        ["Alias"] = VariantValue.String(device.Alias),
+                        ["Name"] = VariantValue.String(device.Alias),
+                        ["Paired"] = VariantValue.Bool(device.Paired),
+                        ["Connected"] = VariantValue.Bool(device.Connected),
+                        ["Address"] = VariantValue.String(device.Address)
+                    }
+                });
+            }
+
+            writer.WriteDictionaryEnd(objectsStart);
+            context.Reply(writer.CreateMessage());
+        }
+        finally
+        {
+            writer.Dispose();
+        }
     }
 
     private static void WriteObject(
-        MessageWriter writer,
+        ref MessageWriter writer,
         string path,
         Dictionary<string, Dictionary<string, VariantValue>> interfaces)
     {
@@ -295,8 +303,8 @@ public sealed class FakeBluezService : IAsyncDisposable
         _ = _connection.TrySendMessage(writer.CreateMessage());
     }
 
-    private static string ToDevicePath(string address) =>
-        $"{AdapterPath}/dev_{address.Replace(':', '_')}";
+    private string ToDevicePath(string address) =>
+        $"{_adapterPath}/dev_{address.Replace(':', '_')}";
 
     private sealed class RootHandler : IPathMethodHandler
     {

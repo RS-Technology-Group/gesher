@@ -2,6 +2,12 @@
 
 Use a dedicated test account, synthetic data and authorized devices. Record the commit, package checksum, OS, BlueZ, adapter model and iOS version. Mark each check passed, failed or unavailable. Keep device addresses, names, phone numbers and logs out of reports.
 
+## Adapter discovery at startup
+
+- [ ] Start Gesher with a single adapter that BlueZ lists as `hci1` and no `hci0`. Verify that the service stays running and the registered phone reconnects without pairing again.
+- [ ] Confirm that new notifications arrive and that Contacts shows formatted phone numbers. Check audio separately.
+- [ ] Start Gesher before an adapter is available. Attach the adapter and verify that the service becomes available without a manual restart.
+
 ## Pairing and permissions
 
 - [ ] Verify the adapter class and BLE configuration. Record any optional setup scripts used.

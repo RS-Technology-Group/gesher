@@ -41,6 +41,13 @@ string userSuspendPath = Path.Combine(dataDirectory, "user-suspended");
 BluezSystemConnection bluez = new();
 await bluez.ConnectAsync();
 
+var inventory = new BluezDeviceInventory(bluez);
+string? adapterPath;
+while ((adapterPath = await inventory.FindAdapterAsync()) is null)
+{
+    await Task.Delay(TimeSpan.FromSeconds(3));
+}
+
 builder.Services.AddSingleton(bluez);
 builder.Services.AddSingleton<IClock, SystemClock>();
 builder.Services.AddSingleton<ExclusivePhoneRegistry>();
@@ -48,15 +55,15 @@ builder.Services.AddSingleton<EnrollmentMachine>();
 builder.Services.AddSingleton<DeviceEventQueue>();
 builder.Services.AddSingleton<PhoneSessionState>();
 builder.Services.AddSingleton<ISessionMaterialFactory, CryptoSessionMaterialFactory>();
-builder.Services.AddSingleton<IAdapterNaming>(sp => new BluezAdapterNaming(sp.GetRequiredService<BluezSystemConnection>()));
+builder.Services.AddSingleton<IAdapterNaming>(new BluezAdapterNaming(bluez, adapterPath));
 builder.Services.AddSingleton<BluezPairingAgent>();
 builder.Services.AddSingleton<BluezMapClientProfile>();
 builder.Services.AddSingleton<IEnrollmentWindow>(sp => new BluezEnrollmentWindow(
     sp.GetRequiredService<BluezSystemConnection>(),
-    sp.GetRequiredService<BluezPairingAgent>()));
-builder.Services.AddSingleton<IDeviceInventory>(sp => new BluezDeviceInventory(sp.GetRequiredService<BluezSystemConnection>()));
-builder.Services.AddSingleton<IAdapterClassReader>(sp => new BluezAdapterClassReader(sp.GetRequiredService<BluezSystemConnection>()));
-builder.Services.AddSingleton<IBondManager>(sp => new BluezBondManager(sp.GetRequiredService<BluezSystemConnection>()));
+    sp.GetRequiredService<BluezPairingAgent>(), adapterPath));
+builder.Services.AddSingleton<IDeviceInventory>(inventory);
+builder.Services.AddSingleton<IAdapterClassReader>(new BluezAdapterClassReader(bluez, adapterPath));
+builder.Services.AddSingleton<IBondManager>(new BluezBondManager(bluez, adapterPath));
 builder.Services.AddSingleton<IPhoneRegistrationStore>(_ => new FilePhoneRegistrationStore(registrationPath));
 builder.Services.AddSingleton<IUserSuspendStore>(_ => new FileUserSuspendStore(userSuspendPath));
 builder.Services.AddSingleton<IEnrollmentRecoveryStore>(_ => new FileEnrollmentRecoveryStore(recoveryPath));

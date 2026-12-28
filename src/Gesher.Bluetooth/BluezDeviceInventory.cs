@@ -17,7 +17,7 @@ public sealed class BluezDeviceInventory : IDeviceInventory
     public async Task<IReadOnlyList<DiscoveredDevice>> ListAsync(CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        IReadOnlyList<RawDevice> raw = await ListRawAsync();
+        IReadOnlyList<RawDevice> raw = (await ListRawAsync()).Devices;
         return raw.Select(Map).ToArray();
     }
 
@@ -25,12 +25,19 @@ public sealed class BluezDeviceInventory : IDeviceInventory
     {
         ArgumentNullException.ThrowIfNull(deviceId);
         cancellationToken.ThrowIfCancellationRequested();
-        IReadOnlyList<RawDevice> raw = await ListRawAsync();
+        IReadOnlyList<RawDevice> raw = (await ListRawAsync()).Devices;
         RawDevice? match = raw.FirstOrDefault(device => DeviceId.FromBondKey(device.BondKey).Equals(deviceId));
         return match is null ? null : Map(match);
     }
 
-    private Task<IReadOnlyList<RawDevice>> ListRawAsync()
+    public async Task<string?> FindAdapterAsync() => SelectAdapter((await ListRawAsync()).Adapters);
+
+    internal static string? SelectAdapter(IEnumerable<string> paths) =>
+        paths.Order(StringComparer.Ordinal).FirstOrDefault();
+
+    private sealed record Inventory(List<RawDevice> Devices, List<string> Adapters);
+
+    private Task<Inventory> ListRawAsync()
     {
         DBusConnection connection = _connection.Connection;
         MessageBuffer request;
@@ -50,10 +57,11 @@ public sealed class BluezDeviceInventory : IDeviceInventory
             null);
     }
 
-    private static IReadOnlyList<RawDevice> ParseManagedObjects(Message message)
+    private static Inventory ParseManagedObjects(Message message)
     {
         Reader reader = message.GetBodyReader();
         List<RawDevice> devices = [];
+        List<string> adapters = [];
         ArrayEnd objectsEnd = reader.ReadDictionaryStart();
         while (reader.HasNext(objectsEnd))
         {
@@ -67,6 +75,10 @@ public sealed class BluezDeviceInventory : IDeviceInventory
                 if (string.Equals(interfaceName, BluezProperties.DeviceInterface, StringComparison.Ordinal))
                 {
                     deviceProperties = properties;
+                }
+                else if (interfaceName == BluezProperties.AdapterInterface)
+                {
+                    adapters.Add(path);
                 }
             }
 
@@ -88,7 +100,7 @@ public sealed class BluezDeviceInventory : IDeviceInventory
                 ReadBool(deviceProperties, "Connected")));
         }
 
-        return devices;
+        return new Inventory(devices, adapters);
     }
 
     private static string ReadDisplayName(Dictionary<string, VariantValue> properties)
