@@ -13,3 +13,6 @@ artifacts/
 *.log
 /tmp/
 .DS_Store
+
+# Local release planning and validation notes
+/.gesher-local/

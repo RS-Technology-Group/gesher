@@ -1,6 +1,6 @@
 # What the Gesher `.deb` installs
 
-Decision (Fase 8): **framework-dependent** binaries + Ubuntu `dotnet-runtime-10.0` (host gets runtime security updates). NativeAOT deferred.
+The package uses framework-dependent binaries and the Ubuntu `dotnet-runtime-10.0` package for runtime security updates.
 
 | Path | Role | Runs at install? |
 | --- | --- | --- |

@@ -1,4 +1,4 @@
-# Phase 2 privacy checks
+# Session privacy checks
 
 Use an isolated test account and synthetic data only. Run hardware steps only after separate approval. Record pass, fail or unavailable and the software versions. Never save raw device addresses, logs, messages or screenshots.
 

@@ -28,7 +28,7 @@ The inventories do not cover Ubuntu packages such as GTK, BlueZ or the .NET runt
 2. Create and push a signed tag: `git tag -s v<version> -m "Gesher <version>"`, then check it with `git tag -v v<version>`.
 3. Run the `release-candidate` workflow on that tag and download its artifact. GitHub only offers this workflow after it reaches the default branch.
 4. Confirm that the commit in `gesher_<version>_build.txt` is the output of `git rev-parse v<version>^{commit}`.
-5. Optional: run `scripts/build-release.sh` on that tag and compare `SHA256SUMS`. `global.json` pins the .NET SDK. Matching output also requires the same packaging tools.
+5. Optional: run `scripts/build-release.sh` on that tag and compare `SHA256SUMS`. `global.json` pins the .NET SDK. Use matching packaging tools and a clean checkout with the same GitHub origin as CI. A local filesystem origin can omit Source Link metadata and change the DLLs, debug symbols and package checksum. Compare all files before signing. Keep the CI artifact and local output in separate directories.
 6. Install and test that exact package before signing.
 
 ## Sign and publish
