@@ -63,7 +63,7 @@ The daemon checks the user's primary graphical session in login1. It must be sta
 
 An isolated test with a second client confirmed that it can read the contact count and clear synthetic session data. Rejecting malformed calls does not authenticate a client.
 
-A same-user UID check alone cannot distinguish desktop clients. Directed signals would reduce passive exposure but leave method calls accessible. Requiring user confirmation through a trusted interaction for sensitive commands needs separate design and usability review. Neither protection is currently enforced. The owner accepted this risk for the 0.1 series on 27 December 2026: Gesher does not ask for confirmation before it sends an SMS or places a call for a local process.
+A same-user UID check alone cannot distinguish desktop clients. Directed signals would reduce passive exposure but leave method calls accessible. Requiring user confirmation through a trusted interaction for sensitive commands needs separate design and usability review. Neither protection is currently enforced. The owner accepted this risk for the 0.1 series on 27 December 2026 and for the experimental 0.2.0 release on 28 December 2026. Local processes can read session data, and Gesher does not ask for confirmation before it sends an SMS or places a call for a local process.
 
 ## Release checks
 
