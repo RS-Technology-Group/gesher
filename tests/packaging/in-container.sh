@@ -35,11 +35,23 @@ ln -sf /usr/local/bin/systemctl /usr/bin/systemctl
 printf '#!/bin/sh\nexit 0\n' > /usr/sbin/policy-rc.d
 chmod 0755 /usr/sbin/policy-rc.d
 log=/tmp/systemctl.log
+# Containers have no AppArmor. Record profile loads and pass other calls to the real parser.
+printf '#!/bin/sh\nexit 0\n' > /usr/local/sbin/aa-enabled
+cat > /usr/local/sbin/apparmor_parser <<'FAKE'
+#!/bin/sh
+case "$*" in
+  *--replace*) echo "apparmor $*" >> /tmp/systemctl.log ;;
+  *) exec /usr/sbin/apparmor_parser "$@" ;;
+esac
+FAKE
+chmod 0755 /usr/local/sbin/aa-enabled /usr/local/sbin/apparmor_parser
+profiles_loaded() { test "$(grep -c '^apparmor .*/gesher\.\(daemon\|app\)$' "${log}")" = 2; }
 
 step "Install"
 : > "${log}"
 dpkg -i "${deb}"
 grep -q -- '--machine 1000@ daemon-reload' "${log}"
+profiles_loaded
 if grep -Eq ' (start|restart|enable) ' "${log}"; then false; fi
 test "$(stat -c '%U %a' /usr/lib/gesher/Gesher.Daemon)" = "root 755"
 desktop-file-validate /usr/share/applications/dev.gesher.App.desktop
@@ -79,7 +91,10 @@ sed -i 's/^Version: .*/Version: 9999/' "${work}/pkg/DEBIAN/control"
 dpkg-deb --root-owner-group --build "${work}/pkg" "${work}/new.deb" > /dev/null
 : > "${log}"
 dpkg -i "${work}/new.deb"
-grep -q -- '--machine 1000@ restart gesher.service gesher-app.service' "${log}"
+profiles_loaded
+sed -n '/ restart gesher.service/,$p' "${log}" > "${work}/after-restart"
+test -s "${work}/after-restart"
+if grep '^apparmor' "${work}/after-restart"; then false; fi
 if grep -Eq 'disable| stop ' "${log}"; then false; fi
 grep -qx '# local change' /etc/apparmor.d/gesher.daemon
 

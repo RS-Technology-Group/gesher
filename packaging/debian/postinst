@@ -2,6 +2,16 @@
 set -e
 
 if [ "$1" = configure ]; then
+  # Load the profiles before the restart. With an older one still in the kernel,
+  # the daemon can be refused access to D-Bus until the next boot.
+  if command -v aa-enabled >/dev/null && aa-enabled --quiet; then
+    for profile in /etc/apparmor.d/gesher.daemon /etc/apparmor.d/gesher.app; do
+      if [ -f "$profile" ]; then
+        apparmor_parser --replace --write-cache "$profile" ||
+          echo "Warning: could not load $profile. Restart the computer before using Gesher." >&2
+      fi
+    done
+  fi
   if [ -d /run/systemd/system ] && command -v deb-systemd-invoke >/dev/null; then
     deb-systemd-invoke --user daemon-reload || true
     # On upgrade, restart only units the user enabled or is running.

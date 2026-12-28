@@ -45,6 +45,10 @@ MAP and PBAP pass filenames to the separate BlueZ OBEX process. The daemon requi
 
 Closing the transfer handle requests deletion, including on cancellation. The supplied systemd user unit manages the runtime subdirectory and removes it on stop or restart. An unmanaged daemon crash can leave files until runtime cleanup. Swap, hibernation, desktop notification history and OS caches remain outside this guarantee. Other processes running as the same user can access these files.
 
+## Service isolation
+
+The service blocks IP networking and limits system calls. On default Ubuntu, systemd cannot hide the user's files from it, and the AppArmor profile that can do so ships in complain mode. See [the hardening notes](packaging/systemd/SECURITY-NOTES.md).
+
 ## Trust boundary (session D-Bus)
 
 Any process in the same user session can call `dev.gesher.Daemon` if it can talk to the session bus. Only run Gesher in a trusted desktop session. The registered phone limits the source of Bluetooth data. It does not authenticate the desktop client.

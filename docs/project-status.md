@@ -29,8 +29,9 @@ Este arquivo resume o andamento do plano. Os critérios de aceite completos cont
 | GS-006 | P1 | Risco documentado | Aceitar o risco ou exigir confirmação para SMS e chamadas |
 | GS-007 | P1 | Implementado no PR #4 | Testar em VM com systemd e Bluetooth reais |
 | GS-008 | P1 | Implementado no PR #5 | Execução do workflow de candidata, assinatura da candidata e troca da release v0.1.0 |
-| GS-009 | P1 | Pendente | AppArmor, VM limpa, compatibilidade, beta e revisão externa |
+| GS-009 | P1 | Parcial | Testar com telefone e GNOME, ativar o AppArmor, segundo telefone, beta e revisão externa |
 | GS-010 | P1 | Pendente | Proteção da `main` e templates de issues |
+| GS-011 | P1 | Planejado | Implementar [menu da bandeja, início automático e preferências de reconexão](gesher-public-release-plan.md#gs-011-menu-da-bandeja-e-reconexão-automática) e validar no GNOME |
 
 ## Decisões e restrições
 
@@ -47,7 +48,8 @@ Este arquivo resume o andamento do plano. Os critérios de aceite completos cont
 | `fix/privacy-and-security-hardening` | Fase 2 | PR #2 em rascunho, checks aprovados |
 | `feat/messages-and-desktop-banners` | Mudanças listadas abaixo, sobre a Fase 2 | PR #3 em rascunho, checks aprovados |
 | `chore/release-packaging-hardening` | GS-007, sobre a branch anterior | PR #4 em rascunho, checks aprovados |
-| `chore/release-integrity` | GS-008, sobre a branch anterior | PR #5 em rascunho, ver checks no PR |
+| `chore/release-integrity` | GS-008, sobre a branch anterior | PR #5 em rascunho, checks aprovados |
+| `chore/service-hardening` | GS-009 (isolamento do serviço), sobre a branch anterior | Somente local, sem PR e sem CI |
 
 Ordem de merge: #2, #3, #4 e #5.
 
@@ -64,9 +66,12 @@ Mudanças da branch `feat/messages-and-desktop-banners`:
 | Verificação | Resultado | Escopo |
 |---|---|---|
 | Restore em locked mode e build Release | Aprovados, sem avisos | Branch `chore/release-integrity` |
-| Testes automatizados | 232 aprovados | Branch `chore/release-integrity` |
+| Testes automatizados | 237 aprovados | Branch `chore/service-hardening` |
 | Teste de privacidade dos diagnósticos | Aprovado | Branch `chore/release-integrity` |
-| CI, mutação e CodeQL | Aprovados | PRs #2, #3 e #4 |
+| CI, mutação e CodeQL | Aprovados | PRs #2 a #5 |
+| Serviço e AppArmor em enforce | Aprovados: primeira execução, janela de pareamento e bloqueio de arquivos pessoais | VM Ubuntu 26.04 Server com adaptador virtual, sem telefone e sem GNOME |
+| Atualização com perfil AppArmor antigo carregado | Aprovada: o pacote recarrega o perfil e o daemon inicia | VM Ubuntu 26.04 Server; a falha original ocorreu no desktop real em 27/12/2026 |
+| Arquivo de estado vazio | Aprovado: o daemon inicia com os valores padrão | Testes automatizados e VM |
 | Pacote `.deb` | Lintian sem erros ou avisos; instalação, atualização, remoção e purge aprovadas | Contêiner Ubuntu 26.04, com systemd simulado |
 | Reprodutibilidade do `.deb` | Hash idêntico em dois diretórios | Mesmo commit e mesma máquina |
 | Candidata completa (`.deb`, SBOM, checksums) | Arquivos idênticos em dois diretórios; SBOM confere com as bibliotecas do pacote | Mesmo commit e mesma máquina |
@@ -86,7 +91,8 @@ Mudanças da branch `feat/messages-and-desktop-banners`:
 - [ ] Testar o pacote em VM com systemd, GNOME e Bluetooth reais.
 - [x] Definir a versão do próximo pacote: mantida em 0.1.0 por decisão do proprietário.
 - [ ] Substituir o `.deb` e o `SHA256SUMS` da release v0.1.0 pelo pacote novo, com autorização.
-- [ ] Corrigir o isolamento do serviço (ver riscos).
+- [x] Reforçar o serviço e corrigir o perfil AppArmor, testado em enforce em VM.
+- [ ] Ativar o AppArmor em enforce no pacote, depois do teste com telefone.
 - [x] Gerar SBOM, checksums e informações do build em cada candidata.
 - [x] Criar scripts de assinatura local e verificação, e o workflow de candidata.
 - [x] Criar a chave de assinatura e registrar a impressão digital no `SECURITY.md`. Validade: 26/12/2028.
@@ -98,7 +104,7 @@ Mudanças da branch `feat/messages-and-desktop-banners`:
 
 1. **Prévias:** o daemon ocultava o conteúdo mesmo com a tela desbloqueada, porque não identificava a sessão ao rodar como serviço. Corrigido e conferido no GNOME com a tela desbloqueada. Falta testar com o telefone e com a tela bloqueada.
 2. **D-Bus de sessão:** outros processos do mesmo usuário podem ler dados e solicitar SMS ou chamadas.
-3. **Isolamento do serviço:** em um teste no Ubuntu com systemd 259, `ProtectHome`, `ProtectSystem` e `PrivateTmp` não tiveram efeito em serviço de usuário. A documentação de hardening e o GS-009 precisam considerar isso.
+3. **Isolamento do serviço:** no Ubuntu, `ProtectHome`, `ProtectSystem` e `PrivateTmp` não têm efeito em serviço de usuário. O perfil AppArmor cobre essa falta, mas ainda é distribuído em modo complain, que só registra.
 4. **Roadmap:** verificações de marca, domínio e consulta jurídica estão marcadas como feitas, embora o texto diga que estão pendentes.
 
 ## Próximos passos

@@ -60,6 +60,7 @@ P0 = bloqueador de publicação. P1 = tratar antes da decisão de lançamento ou
 | GS-008 | P1 | Release experimental sem assinatura e SBOM anexados | 3 |
 | GS-009 | P1 | Hardening e instalação em ambiente limpo pendentes | 3 + 4 |
 | GS-010 | P1 | Proteção de main não habilitada segundo listagem | 5 |
+| GS-011 | P1 | Menu da bandeja e controle da reconexão automática | 3 + 4 |
 
 ### GS-001: higiene de código e histórico
 
@@ -176,6 +177,34 @@ Aceite: smoke em Ubuntu limpo e checklist de segurança executados; limites conh
 
 Aceite: política registrada, configurações verificadas e autorizadas pelo proprietário.
 
+### GS-011: menu da bandeja e reconexão automática
+
+O ícone atual encaminha inclusive `ContextMenu` para `OpenRequested`. Implementar um menu nativo via DBusMenu no Ubuntu GNOME e manter o inglês como idioma base em `src/Gesher.App/Localization/Catalogs.cs`. Reutilizar os textos existentes e manter o português sincronizado.
+
+| Local | English | Português |
+|---|---|---|
+| Estado | Connected / Disconnected | Conectado / Desconectado |
+| Menu | Open Gesher | Abrir Gesher |
+| Menu | Connect / Disconnect | Conectar / Desconectar |
+| Menu | Settings | Configurações |
+| Menu | Quit Gesher | Sair do Gesher |
+| Settings | Show tray icon | Mostrar ícone na bandeja |
+| Settings | Minimize to tray on close | Minimizar para a bandeja ao fechar |
+| Settings | Start Gesher when I log in | Iniciar o Gesher ao entrar no computador |
+| Settings | Start in background | Iniciar em segundo plano |
+| Settings | Automatically reconnect to phone | Reconectar automaticamente ao telefone |
+
+- Mostrar o estado sem identificar o telefone. Alternar a ação de conexão conforme o estado. Abrir a janela existente ou ir diretamente às configurações.
+- Persistir as cinco preferências por usuário. Só ocultar a janela ao fechar se a opção estiver ativa e a bandeja disponível. O lançador deve sempre permitir reabrir a janela.
+- Permitir ligar e desligar o início automático em Settings, sem terminal nem sudo. A opção habilita ou desabilita `gesher.service` e `gesher-app.service` somente para o usuário atual. Deve vir desligada, pois o pacote não habilita serviços na instalação.
+- Ler o estado real dos serviços no systemd ao abrir Settings, para refletir mudanças feitas pelo terminal. Se a alteração falhar, mostrar o erro e manter o estado anterior. Desligar a opção não encerra a sessão em uso.
+- Tratar `Start in background` como opção separada: ela define apenas se a janela aparece quando o Gesher inicia junto com a sessão.
+- Manter um único ícone por instância e atualizar seu estado sem recriá-lo a cada tentativa. Investigar o relato de ícones piscando durante a reconexão.
+- Respeitar a preferência de reconexão no daemon, com intervalos progressivos. Cancelar tentativas pendentes ao desativar a opção, desconectar manualmente, esquecer o telefone ou sair. Uma desconexão manual deve durar até uma nova conexão explícita.
+- Fazer `Quit Gesher` funcionar da mesma forma no menu e nas configurações. Interromper as tentativas no daemon, remover o ícone e encerrar a interface.
+
+Validar em Ubuntu GNOME com AppIndicator e sem bandeja disponível. Cobrir com testes a persistência das opções, o início automático e o cancelamento da reconexão. Conferir que a opção de início automático vale após sair e entrar na sessão, ligada e desligada, e após atualizar o pacote. Confirmar que quedas repetidas não duplicam o ícone, que o menu funciona nos dois idiomas e que sair impede novas tentativas em segundo plano.
+
 ## 4. Ordem de execução e estratégia de branches
 
 ### Fase 1: higiene e CI
@@ -202,10 +231,12 @@ Branch sugerida: fix/privacy-and-security-hardening
 Branch sugerida: chore/release-packaging-hardening
 
 - GS-007, GS-008 e GS-009 (hardening).
+- Implementar GS-011 em branch separada do hardening.
 - Build e validação de pacote candidato, sem publicar release, com checklist de segurança e verificação.
 
 ### Fase 4: testes independentes e beta
 
+- Validar o menu e o comportamento de reconexão do GS-011 em desktop real.
 - Smoke em VM limpa, testes controlados em hardware real e beta fechado.
 - Registrar evidências e revisão externa conforme critérios acordados.
 - Não iniciar ações no telefone ou dispositivos do usuário sem consentimento.

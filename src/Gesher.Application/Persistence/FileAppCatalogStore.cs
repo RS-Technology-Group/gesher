@@ -1,12 +1,9 @@
-using System.Text.Json;
 using Gesher.Core.Notifications;
 
 namespace Gesher.Application.Persistence;
 
 public sealed class FileAppCatalogStore
 {
-    private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = false };
-
     private readonly string _filePath;
 
     public FileAppCatalogStore(string filePath)
@@ -18,13 +15,7 @@ public sealed class FileAppCatalogStore
     public async Task LoadIntoAsync(AppCatalog catalog, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(catalog);
-        if (!File.Exists(_filePath))
-        {
-            return;
-        }
-
-        await using FileStream stream = File.OpenRead(_filePath);
-        StoredApps? stored = await JsonSerializer.DeserializeAsync<StoredApps>(stream, JsonOptions, cancellationToken);
+        StoredApps? stored = await JsonStateFile.LoadAsync<StoredApps>(_filePath, cancellationToken);
         if (stored is null)
         {
             return;
@@ -45,12 +36,6 @@ public sealed class FileAppCatalogStore
     public async Task SaveAsync(AppCatalog catalog, CancellationToken cancellationToken, DesktopBanners? banners = null)
     {
         ArgumentNullException.ThrowIfNull(catalog);
-        string? directory = Path.GetDirectoryName(_filePath);
-        if (!string.IsNullOrWhiteSpace(directory))
-        {
-            Directory.CreateDirectory(directory);
-        }
-
         StoredApps stored = new()
         {
             Banners = banners ?? catalog.Banners,
@@ -58,20 +43,7 @@ public sealed class FileAppCatalogStore
             Blocked = catalog.BlockedSnapshot.ToList()
         };
 
-        string temp = $"{_filePath}.{Guid.NewGuid():N}.tmp";
-        try
-        {
-            await using (FileStream stream = new(temp, FileMode.CreateNew, FileAccess.Write, FileShare.None))
-            {
-                await JsonSerializer.SerializeAsync(stream, stored, JsonOptions, cancellationToken);
-            }
-
-            File.Move(temp, _filePath, overwrite: true);
-        }
-        finally
-        {
-            File.Delete(temp);
-        }
+        await JsonStateFile.SaveAsync(_filePath, stored, cancellationToken);
     }
 
     private sealed class StoredApps
