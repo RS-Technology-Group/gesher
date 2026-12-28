@@ -48,7 +48,7 @@ See [SECURITY.md](SECURITY.md) for reporting vulnerabilities and data handling.
 
 ## Install (`.deb`)
 
-The unsigned 0.1.0 package has been withdrawn. Version 0.2.0 is in preparation. Once a signed build is available on [GitHub Releases](https://github.com/RS-Technology-Group/gesher/releases), download all release assets and [verify the signature and checksums](SECURITY.md#verifying-releases) before installing.
+The unsigned 0.1.0 package has been withdrawn. Get version 0.2.0 only from [GitHub Releases](https://github.com/RS-Technology-Group/gesher/releases). If it is not listed there, no signed build has been published yet. Download all release assets and [verify the signature and checksums](SECURITY.md#verifying-releases) before installing.
 
 ```bash
 sudo apt install ./gesher_0.2.0_amd64.deb

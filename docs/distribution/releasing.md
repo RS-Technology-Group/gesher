@@ -44,7 +44,7 @@ Before 1.0, always mark the release as a pre-release. Review the draft, download
 
 ## Upgrading from 0.1.0
 
-The original unsigned package and its checksum were withdrawn. Leave the historical tag and release in place. Prepare 0.2.0 as a new experimental pre-release with its own signed tag after approval.
+The original unsigned package and its checksum were withdrawn. Do not republish them. Publish 0.2.0 as an experimental pre-release with its own signed tag after approval.
 
 Test both a clean install and an upgrade in an isolated environment. Verify that the package manager recognizes the newer version, that registration and preferences survive, and that the daemon starts with its updated AppArmor profile. Do not use private copies of the withdrawn package as public test fixtures.
 
