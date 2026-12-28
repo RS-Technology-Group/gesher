@@ -74,6 +74,12 @@ test "$(helpers)" = 0
 if bluetoothctl show | grep -q 'Alias: Gesher-'; then false; fi
 call SetDesktopBanners bb true true > /dev/null
 test "$(stat -c %a ~/.config/gesher/notification-apps.json)" = 600
+test "$(call GetAutoReconnect)" = "b true"
+call SetAutoReconnect b false > /dev/null
+call SetReconnectPaused b true > /dev/null
+systemctl --user restart gesher.service
+sleep 4
+test "$(call GetAutoReconnect)" = "b false"
 
 echo "== No normal operation was denied"
 if sudo journalctl -k --since "@${since}" --no-pager -o cat | grep 'apparmor="DENIED"' | grep gesher.daemon; then false; fi

@@ -1,4 +1,6 @@
 using System.Text;
+using Gesher.App.Localization;
+using Gesher.Contracts.V1;
 using Tmds.DBus.Protocol;
 
 namespace Gesher.App.Tray;
@@ -36,16 +38,36 @@ public sealed class StatusNotifierTray : IPathMethodHandler, IAsyncDisposable
         </node>
         """);
 
-    private readonly DBusConnection _connection = new(DBusAddress.Session!);
+    private readonly DBusConnection _connection;
+    private readonly DBusMenu _menu;
     // Ubuntu/GNOME AppIndicator hosts list freedesktop well-known names; org.kde.* often never shows.
     private readonly string _serviceName =
         $"org.freedesktop.StatusNotifierItem-{Environment.ProcessId}-1";
 
     private readonly object _gate = new();
-    private string _title = "Gesher";
+    private IDisposable? _watcherSubscription;
+    private string _title;
     private bool _started;
+    private volatile bool _available;
 
-    public event Action? OpenRequested;
+    public StatusNotifierTray()
+        : this(DBusAddress.Session!)
+    {
+    }
+
+    public StatusNotifierTray(string address)
+    {
+        _connection = new DBusConnection(address);
+        _title = TitleFor(null);
+        _menu = new DBusMenu(_connection, TrayMenu.Build(null));
+        _menu.CommandRequested += command => CommandRequested?.Invoke(command);
+    }
+
+    /// <summary>Raised on a D-Bus thread.</summary>
+    public event Action<TrayCommand>? CommandRequested;
+
+    /// <summary>True while a tray host shows the icon.</summary>
+    public bool IsAvailable => _available;
 
     public string Path => ItemObjectPath;
 
@@ -61,26 +83,65 @@ public sealed class StatusNotifierTray : IPathMethodHandler, IAsyncDisposable
 
         await _connection.ConnectAsync();
         _connection.AddMethodHandler(this);
+        _connection.AddMethodHandler(_menu);
         await _connection.RequestNameAsync(_serviceName);
-        await RegisterWithWatcherAsync();
         _started = true;
-        EmitSignal("NewIcon");
-        EmitSignal("NewTitle");
-        EmitNewStatus();
+
+        // At login the app can start before the tray host, and the host can restart later.
+        _watcherSubscription = await _connection.AddMatchAsync(
+            new MatchRule
+            {
+                Type = MessageType.Signal,
+                Sender = "org.freedesktop.DBus",
+                Interface = "org.freedesktop.DBus",
+                Member = "NameOwnerChanged",
+                Arg0 = WatcherService
+            },
+            static (Message message, object? _) =>
+            {
+                Reader reader = message.GetBodyReader();
+                _ = reader.ReadString();
+                _ = reader.ReadString();
+                return reader.ReadString();
+            },
+            owner =>
+            {
+                if (owner.HasValue)
+                {
+                    _available = false;
+                    if (owner.Value.Length > 0)
+                    {
+                        _ = TryRegisterAsync();
+                    }
+                }
+            },
+            false,
+            ObserverFlags.None,
+            null);
+        await TryRegisterAsync();
     }
 
-    public void UpdateStatus(string title, string tooltip)
+    public void UpdateState(SessionStateDto state)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(title);
-        _ = tooltip;
+        ArgumentNullException.ThrowIfNull(state);
+        string title = TitleFor(state);
+        bool titleChanged;
         lock (_gate)
         {
+            titleChanged = _title != title;
             _title = title;
         }
 
-        if (_started)
+        // State signals arrive often. Repeating unchanged values makes some hosts redraw the icon.
+        bool menuChanged = _menu.Update(TrayMenu.Build(state));
+        if (_started && titleChanged)
         {
             EmitSignal("NewTitle");
+        }
+
+        if (_started && menuChanged)
+        {
+            _menu.EmitLayoutUpdated();
         }
     }
 
@@ -112,6 +173,8 @@ public sealed class StatusNotifierTray : IPathMethodHandler, IAsyncDisposable
 
     public ValueTask DisposeAsync()
     {
+        _available = false;
+        _watcherSubscription?.Dispose();
         _connection.Dispose();
         return ValueTask.CompletedTask;
     }
@@ -122,10 +185,10 @@ public sealed class StatusNotifierTray : IPathMethodHandler, IAsyncDisposable
         {
             case "Activate":
             case "SecondaryActivate":
-            case "ContextMenu":
-                OpenRequested?.Invoke();
+                CommandRequested?.Invoke(TrayCommand.Open);
                 ReplyEmpty(context);
                 return ValueTask.CompletedTask;
+            case "ContextMenu": // Hosts draw the exported menu.
             case "Scroll":
                 ReplyEmpty(context);
                 return ValueTask.CompletedTask;
@@ -175,9 +238,10 @@ public sealed class StatusNotifierTray : IPathMethodHandler, IAsyncDisposable
             ["Title"] = VariantValue.String(title),
             ["Status"] = VariantValue.String("Active"),
             ["WindowId"] = VariantValue.Int32(0),
-            ["IconName"] = VariantValue.String("gesher"),
-            ["IconThemePath"] = VariantValue.String("/usr/share/icons/hicolor"),
-            ["Menu"] = VariantValue.ObjectPath(new ObjectPath("/")),
+            ["IconName"] = VariantValue.String("gesher-symbolic"),
+            // The package installs the icon in the default theme path. A custom path here hides it.
+            ["IconThemePath"] = VariantValue.String(string.Empty),
+            ["Menu"] = VariantValue.ObjectPath(new ObjectPath(DBusMenu.ObjectPath)),
             ["ItemIsMenu"] = VariantValue.Bool(false)
         };
     }
@@ -190,26 +254,27 @@ public sealed class StatusNotifierTray : IPathMethodHandler, IAsyncDisposable
             : VariantValue.String(string.Empty);
     }
 
+    private static string TitleFor(SessionStateDto? state) =>
+        $"{UiText.T("app.name")}: {TrayMenu.StatusLabel(state)}";
+
+    private async Task TryRegisterAsync()
+    {
+        try
+        {
+            await RegisterWithWatcherAsync();
+            _available = true;
+        }
+        catch (Exception)
+        {
+            _available = false;
+        }
+    }
+
     private async Task RegisterWithWatcherAsync()
     {
-        string? unique = _connection.UniqueName;
-        List<string> candidates = [];
-        if (!string.IsNullOrWhiteSpace(unique))
-        {
-            // Ayatana/Ubuntu style: :1.42@/StatusNotifierItem
-            candidates.Add($"{unique}@{ItemObjectPath}");
-        }
-
-        // Electron/Claude style (works on this host for claude-desktop)
-        candidates.Add(_serviceName);
-
-        if (!string.IsNullOrWhiteSpace(unique))
-        {
-            candidates.Add($"{unique}{ItemObjectPath}");
-        }
-
-        candidates.Add(ItemObjectPath.ToString());
-
+        // The Ubuntu extension also accepts "name@path" and "namepath", but then keeps them as an
+        // invalid bus name, without an icon or a menu. Use only the two forms every host supports.
+        string[] candidates = [_serviceName, ItemObjectPath.ToString()];
         Exception? lastError = null;
         foreach (string service in candidates)
         {
@@ -256,19 +321,6 @@ public sealed class StatusNotifierTray : IPathMethodHandler, IAsyncDisposable
             path: ItemObjectPath,
             @interface: ItemInterface,
             member: member);
-        _ = _connection.TrySendMessage(writer.CreateMessage());
-    }
-
-    private void EmitNewStatus()
-    {
-        using MessageWriter writer = _connection.GetMessageWriter();
-        writer.WriteSignalHeader(
-            destination: null,
-            path: ItemObjectPath,
-            @interface: ItemInterface,
-            signature: "s",
-            member: "NewStatus");
-        writer.WriteString("Active");
         _ = _connection.TrySendMessage(writer.CreateMessage());
     }
 

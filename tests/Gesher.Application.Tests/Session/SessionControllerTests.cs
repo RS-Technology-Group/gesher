@@ -94,6 +94,28 @@ public sealed class SessionControllerTests
         Assert.False(fixture.Session.UserSuspended);
     }
 
+    [Theory]
+    [InlineData("disconnect")]
+    [InlineData("forget")]
+    [InlineData("quit")]
+    public async Task ManualReconnect_IsCancelledByLaterAction(string action)
+    {
+        Fixture fixture = await Fixture.CreateRegisteredAsync("02:00:00:00:00:01");
+        fixture.Bonds.PendingSoftReconnect = new TaskCompletionSource();
+        Task<bool> reconnect = fixture.Controller.ReconnectAsync(CancellationToken.None);
+        Assert.False(reconnect.IsCompleted);
+
+        await (action switch
+        {
+            "disconnect" => fixture.Controller.DisconnectAsync(CancellationToken.None),
+            "forget" => fixture.Controller.ForgetPhoneAsync(CancellationToken.None),
+            _ => fixture.Controller.SetReconnectPausedAsync(true)
+        });
+
+        Assert.False(await reconnect.WaitAsync(TimeSpan.FromSeconds(5)));
+        Assert.False(fixture.Session.PhoneConnected);
+    }
+
     [Fact]
     public async Task EnsureSessionHealth_ClearsConnected_WhenInventorySaysDisconnected()
     {

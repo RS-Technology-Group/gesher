@@ -14,6 +14,11 @@
 - Tighten the daemon service, create its private directories on first start and correct its AppArmor profile. The profile stays in complain mode.
 - Load the AppArmor profiles during install and upgrade. An older loaded profile could stop the daemon from starting.
 - Keep starting when a saved state file is empty or damaged, and write state files so that a power loss does not empty them.
+- Add a tray menu with the connection state, connect or disconnect, settings and quit.
+- Add settings for the tray icon, closing to the tray, starting at login and starting in the background.
+- Reconnect to the registered phone with growing intervals. A setting turns this off. Disconnecting, forgetting the phone or quitting stops it.
+- Fix the missing or leftover tray icon on Ubuntu.
+- Keep looking for the daemon instead of asking to reopen the app.
 
 ## 0.1.0
 

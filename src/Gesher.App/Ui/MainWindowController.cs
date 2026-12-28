@@ -1,6 +1,7 @@
 using Gesher.App.DBus;
 using Gesher.App.Localization;
 using Gesher.App.Presentation;
+using Gesher.App.Startup;
 using Gesher.Contracts.V1;
 
 namespace Gesher.App.Ui;
@@ -86,16 +87,33 @@ public sealed class MainWindowController : IAsyncDisposable
     private bool _busyEnrollmentAction;
     private bool _callMinimized;
     private string? _lastCallAnnouncementPhase;
-    private bool _hideToTray;
+    private readonly AppSettingsStore _settings;
+    private readonly AutostartService _autostart = new();
+    private readonly SettingSwitch _trayIconSwitch;
+    private readonly SettingSwitch _minimizeSwitch;
+    private readonly SettingSwitch _autostartSwitch;
+    private readonly SettingSwitch _backgroundSwitch;
+    private readonly SettingSwitch _reconnectSwitch;
+    private bool _browsingUnregistered;
+    private bool _busyPhoneAction;
+    private bool _quitting;
+    private bool _disposed;
     private readonly Adw.Application _app;
 
     public event Action<SessionStateDto>? StateApplied;
 
-    public MainWindowController(Adw.Application app, SessionDBusClient client)
+    /// <summary>Raised after the tray icon preference was saved.</summary>
+    public event Action<bool>? TrayIconChanged;
+
+    /// <summary>Tells whether a visible tray icon can bring the window back.</summary>
+    public Func<bool> TrayAvailable { get; set; } = static () => false;
+
+    public MainWindowController(Adw.Application app, SessionDBusClient client, AppSettingsStore settings)
     {
         ArgumentNullException.ThrowIfNull(app);
         _app = app;
         _client = client ?? throw new ArgumentNullException(nameof(client));
+        _settings = settings ?? throw new ArgumentNullException(nameof(settings));
 
         _window = Adw.ApplicationWindow.New(app);
         _window.Title = UiText.T("app.name");
@@ -103,12 +121,16 @@ public sealed class MainWindowController : IAsyncDisposable
         _window.SetHideOnClose(true);
         _window.OnCloseRequest += (_, _) =>
         {
-            if (!_hideToTray)
+            if (_settings.Current.MinimizeToTray && TrayAvailable())
             {
-                return false;
+                HideToTray();
+            }
+            else
+            {
+                // Nothing could bring a hidden window back from the tray, so close the app.
+                _app.Quit();
             }
 
-            HideToTray();
             return true;
         };
 
@@ -481,7 +503,7 @@ public sealed class MainWindowController : IAsyncDisposable
         quitRow.SetSubtitle(UiText.T("settings.quit_sub"));
         quitRow.SetActivatable(true);
         quitRow.AddPrefix(Gtk.Image.NewFromIconName("application-exit-symbolic"));
-        quitRow.OnActivated += (_, _) => app.Quit();
+        quitRow.OnActivated += (_, _) => _ = QuitAsync();
 
         Gtk.Label aboutBody = Gtk.Label.New(UiText.T("settings.about_body"));
         aboutBody.SetWrap(true);
@@ -506,11 +528,48 @@ public sealed class MainWindowController : IAsyncDisposable
         banners.Add(_appBanners);
         banners.Add(_callBanners);
 
+        _trayIconSwitch = AddSettingSwitch("settings.tray_icon", "settings.tray_icon_sub", show =>
+        {
+            _settings.Save(_settings.Current with { ShowTrayIcon = show });
+            TrayIconChanged?.Invoke(show);
+            return Task.CompletedTask;
+        });
+        _minimizeSwitch = AddSettingSwitch("settings.minimize", "settings.minimize_sub", minimize =>
+        {
+            _settings.Save(_settings.Current with { MinimizeToTray = minimize });
+            return Task.CompletedTask;
+        });
+        _autostartSwitch = AddSettingSwitch("settings.autostart", null, SetAutostartAsync);
+        _backgroundSwitch = AddSettingSwitch("settings.background", "settings.background_sub", background =>
+        {
+            _settings.Save(_settings.Current with { StartInBackground = background });
+            return Task.CompletedTask;
+        });
+        _reconnectSwitch = AddSettingSwitch("settings.reconnect", "settings.reconnect_sub", async enabled =>
+        {
+            if (!await _client.SetAutoReconnectAsync(enabled, CancellationToken.None))
+            {
+                throw new InvalidOperationException();
+            }
+        });
+        _trayIconSwitch.Load(_settings.Current.ShowTrayIcon);
+        _minimizeSwitch.Load(_settings.Current.MinimizeToTray);
+        _backgroundSwitch.Load(_settings.Current.StartInBackground);
+
+        Adw.PreferencesGroup startupGroup = Adw.PreferencesGroup.New();
+        startupGroup.SetTitle(UiText.T("settings.startup_group"));
+        startupGroup.Add(_autostartSwitch.Row);
+        startupGroup.Add(_backgroundSwitch.Row);
+        startupGroup.Add(_trayIconSwitch.Row);
+        startupGroup.Add(_minimizeSwitch.Row);
+        sessionGroup.Add(_reconnectSwitch.Row);
+
         Gtk.Box settingsBox = Gtk.Box.New(Gtk.Orientation.Vertical, 18);
         settingsBox.SetMarginTop(12);
         settingsBox.SetMarginBottom(24);
         settingsBox.SetMarginStart(12);
         settingsBox.SetMarginEnd(12);
+        settingsBox.Append(startupGroup);
         settingsBox.Append(banners);
         settingsBox.Append(sessionGroup);
         settingsBox.Append(adapterGroup);
@@ -750,7 +809,129 @@ public sealed class MainWindowController : IAsyncDisposable
 
     public SessionStateDto? CurrentState => _state;
 
-    public void EnableHideToTray() => _hideToTray = true;
+    public void OpenWindow()
+    {
+        if (_browsingUnregistered)
+        {
+            _browsingUnregistered = false;
+            RenderEnrollment();
+        }
+
+        ShowFromTray();
+    }
+
+    /// <summary>Opens Settings, also before a phone is registered.</summary>
+    public void OpenSettings()
+    {
+        ShowFromTray();
+        if (_state is null || EnrollmentPresenter.ResolveMode(_state) == EnrollmentPresenter.Mode.Waiting)
+        {
+            _browsingUnregistered = true;
+            if (_call is null || !CallScreenPresenter.IsVisible(_call))
+            {
+                _rootStack.SetVisibleChildName("shell");
+            }
+        }
+
+        _ = ShowShellTab("settings");
+    }
+
+    /// <summary>Connects or disconnects the registered phone. Without one, opens the pairing page.</summary>
+    public async Task TogglePhoneAsync()
+    {
+        if (_state is null || !SessionPhoneActionsPresenter.IsRegistered(_state))
+        {
+            OpenWindow();
+            return;
+        }
+
+        if (_busyPhoneAction)
+        {
+            return;
+        }
+
+        _busyPhoneAction = true;
+        try
+        {
+            await OnPhonePrimaryClickedAsync();
+        }
+        finally
+        {
+            _busyPhoneAction = false;
+        }
+    }
+
+    /// <summary>Stops reconnect attempts in the daemon, then closes the app and its tray icon.</summary>
+    public async Task QuitAsync()
+    {
+        if (_quitting)
+        {
+            return;
+        }
+
+        _quitting = true;
+        try
+        {
+            await _client.SetReconnectPausedAsync(true, CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(3));
+        }
+        catch (Exception)
+        {
+            // The daemon may be stopped. Quit must still work.
+        }
+
+        _app.Quit();
+    }
+
+    private SettingSwitch AddSettingSwitch(string title, string? subtitle, Func<bool, Task> apply) =>
+        new(
+            UiText.T(title),
+            subtitle is null ? null : UiText.T(subtitle),
+            apply,
+            () => ShowSimpleDialog(UiText.T(title), UiText.T("settings.change_error")));
+
+    private async Task SetAutostartAsync(bool enabled)
+    {
+        await _autostart.SetAsync(enabled);
+        AutostartState actual = await _autostart.GetAsync();
+        if (actual != (enabled ? AutostartState.On : AutostartState.Off))
+        {
+            throw new InvalidOperationException();
+        }
+
+        _autostartSwitch.Row.SetSubtitle(string.Empty);
+        _backgroundSwitch.Available = enabled;
+    }
+
+    private async Task LoadAutostartAsync()
+    {
+        try
+        {
+            AutostartState state = await _autostart.GetAsync();
+            _autostartSwitch.Row.SetSubtitle(
+                state == AutostartState.DaemonOnly ? UiText.T("settings.autostart_daemon") : string.Empty);
+            _autostartSwitch.Load(state == AutostartState.On);
+            _backgroundSwitch.Available = state == AutostartState.On;
+        }
+        catch (Exception)
+        {
+            _autostartSwitch.Row.SetSubtitle(UiText.T("settings.autostart_missing"));
+            _autostartSwitch.Disable();
+            _backgroundSwitch.Available = false;
+        }
+    }
+
+    private async Task LoadReconnectAsync()
+    {
+        try
+        {
+            _ = await _client.SetReconnectPausedAsync(false, CancellationToken.None);
+            _reconnectSwitch.Load(await _client.GetAutoReconnectAsync(CancellationToken.None));
+        }
+        catch (Exception)
+        {
+            _reconnectSwitch.Disable();
+        }
+    }
 
     public void ShowFromTray()
     {
@@ -766,12 +947,21 @@ public sealed class MainWindowController : IAsyncDisposable
         _window.SetApplication(null);
     }
 
-    public async Task StartAsync(CancellationToken cancellationToken)
+    /// <summary>Keeps trying: at login the app can start before the daemon is ready.</summary>
+    public async Task StartAsync()
+    {
+        _ = LoadAutostartAsync();
+        while (!_disposed && !await TryStartAsync(CancellationToken.None))
+        {
+            await Task.Delay(TimeSpan.FromSeconds(3));
+        }
+    }
+
+    private async Task<bool> TryStartAsync(CancellationToken cancellationToken)
     {
         try
         {
             await _client.StartWatchingAsync(cancellationToken);
-            _ = LoadBannersAsync(cancellationToken);
             SessionStateDto state = await _client.GetStateAsync(cancellationToken);
             CallStateDto call = await _client.GetCallStateAsync(cancellationToken);
             IReadOnlyList<NotificationDto> notifications =
@@ -784,34 +974,45 @@ public sealed class MainWindowController : IAsyncDisposable
             ReplaceMessages(messages);
             ReplaceContacts(contacts);
             _ = ReloadMutedAppsAsync();
+            _ = LoadBannersAsync(cancellationToken);
+            _ = LoadReconnectAsync();
+            _appFilter.Sensitive = true;
+            return true;
+        }
+        catch (Exception) when (_disposed)
+        {
+            return true;
         }
         catch (Exception)
         {
             SetStatusHeader(
                 "Gesher",
-                "Daemon unavailable.\nStart Gesher.Daemon and reopen.",
+                "Daemon unavailable.\nTrying again…",
                 "dialog-error-symbolic");
             _connectButton.Visible = false;
             _connectButton.Sensitive = false;
             _phoneActions.Visible = false;
             _appFilter.Sensitive = false;
             _notificationsEmpty.Title = "Daemon unavailable";
-            _notificationsEmpty.Description = "Start Gesher.Daemon and reopen Gesher.";
+            _notificationsEmpty.Description = "Trying again…";
             _notificationsStack.SetVisibleChildName("empty");
             _messagesEmpty.Title = "Daemon unavailable";
-            _messagesEmpty.Description = "Start Gesher.Daemon and reopen Gesher.";
+            _messagesEmpty.Description = "Trying again…";
             _messagesStack.SetVisibleChildName("empty");
             _contactsEmpty.Title = "Daemon unavailable";
-            _contactsEmpty.Description = "Start Gesher.Daemon and reopen Gesher.";
+            _contactsEmpty.Description = "Trying again…";
             _contactsStack.SetVisibleChildName("empty");
+            return false;
         }
     }
 
-    public ValueTask DisposeAsync()
+    public async ValueTask DisposeAsync()
     {
+        _disposed = true;
         StopCallTimer();
         StopEnrollmentTimer();
-        return _client.DisposeAsync();
+        await _autostart.DisposeAsync();
+        await _client.DisposeAsync();
     }
 
     private void ApplyState(SessionStateDto state)
@@ -949,6 +1150,13 @@ public sealed class MainWindowController : IAsyncDisposable
             return;
         }
 
+        _browsingUnregistered &= mode == EnrollmentPresenter.Mode.Waiting;
+        if (_browsingUnregistered)
+        {
+            _rootStack.SetVisibleChildName("shell");
+            return;
+        }
+
         ClearEnrollmentActions();
         string title = EnrollmentPresenter.Title(mode);
         if (_enrollmentTitle.GetText() != title)
@@ -995,7 +1203,11 @@ public sealed class MainWindowController : IAsyncDisposable
         }
 
         _rootStack.SetVisibleChildName("enrollment");
-        _window.Present();
+        if (mode != EnrollmentPresenter.Mode.Waiting)
+        {
+            // Waiting alone must not open a window that started in the background.
+            ShowFromTray();
+        }
     }
 
     private void ClearEnrollmentActions()
@@ -1904,6 +2116,11 @@ public sealed class MainWindowController : IAsyncDisposable
         }
 
         string visible = _viewStack.GetVisibleChildName() ?? string.Empty;
+        if (string.Equals(visible, "settings", StringComparison.Ordinal))
+        {
+            _ = LoadAutostartAsync();
+        }
+
         if (string.Equals(visible, "status", StringComparison.Ordinal))
         {
             _ = RefreshAuthorizationFromUiAsync();

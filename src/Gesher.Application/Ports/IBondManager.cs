@@ -12,5 +12,8 @@ public interface IBondManager
 
     Task SoftReconnectAsync(DeviceId deviceId, CancellationToken cancellationToken);
 
+    /// <summary>One connection attempt. Does nothing while another reconnect is running.</summary>
+    Task ConnectLinkAsync(DeviceId deviceId, CancellationToken cancellationToken);
+
     Task DisconnectLinkAsync(DeviceId deviceId, CancellationToken cancellationToken);
 }

@@ -33,6 +33,7 @@ Directory.CreateDirectory(dataDirectory);
 string registrationPath = Path.Combine(dataDirectory, "phone-registration.json");
 string recoveryPath = Path.Combine(dataDirectory, "enrollment-recovery.json");
 string appCatalogPath = Path.Combine(dataDirectory, "notification-apps.json");
+string reconnectPath = Path.Combine(dataDirectory, "auto-reconnect.json");
 string userSuspendPath = Path.Combine(dataDirectory, "user-suspended");
 
 BluezSystemConnection bluez = new();
@@ -108,6 +109,8 @@ builder.Services.AddSingleton<AncsMessageBridge>();
 builder.Services.AddSingleton<EnrollmentService>();
 builder.Services.AddSingleton<DeviceEventProcessor>();
 builder.Services.AddSingleton<SessionStateMapper>();
+builder.Services.AddSingleton<IReconnectPreferenceStore>(_ => new FileReconnectPreferenceStore(reconnectPath));
+builder.Services.AddSingleton<AutoReconnector>();
 builder.Services.AddSingleton<SessionController>();
 builder.Services.AddSingleton<BluezDeviceEventWatcher>();
 builder.Services.AddSingleton<GesherSessionDBusHost>();
@@ -123,6 +126,8 @@ await enrollment.LoadRegistrationAsync(CancellationToken.None);
 
 SessionController sessionController = host.Services.GetRequiredService<SessionController>();
 await sessionController.RestoreUserSuspendAsync(CancellationToken.None);
+
+await host.Services.GetRequiredService<AutoReconnector>().LoadAsync(CancellationToken.None);
 
 AppCatalog appCatalog = host.Services.GetRequiredService<AppCatalog>();
 await host.Services.GetRequiredService<FileAppCatalogStore>()
