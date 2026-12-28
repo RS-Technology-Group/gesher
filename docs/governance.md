@@ -2,13 +2,13 @@
 
 ## Status
 
-Proposed on 27 December 2026. **The rules for `main` are not active.** GitHub does not offer branch protection for this private repository on its current plan. The owner applies them, either when the repository becomes public or when the plan changes.
+The rules for `main` have been active since 28 December 2026 as a repository ruleset. Private vulnerability reporting is on.
 
 ## Roles
 
 The owner approves releases, repository settings, visibility and license changes, and anything that rewrites history. Contributors propose changes through pull requests.
 
-## Proposed rules for `main`
+## Rules for `main`
 
 | Rule | Value |
 | --- | --- |
@@ -20,14 +20,14 @@ The owner approves releases, repository settings, visibility and license changes
 | Approvals | 0 while there is one maintainer, because GitHub does not count the author's own approval. 1 when there are two or more |
 | Bypass | Nobody |
 
-Direct pushes to `main` must also stop while the rules are not active.
+## Restoring them
 
-## Applying them
+If the ruleset is ever removed:
 
 1. Open **Settings > Rules > Rulesets** and create a branch ruleset for `main` with the values above.
 2. Turn on **Settings > Advanced Security > Private vulnerability reporting**. `SECURITY.md` and the issue forms depend on it. GitHub offers it for public repositories.
 3. Open a test pull request with a failing check and confirm that it cannot be merged.
-4. Update the status at the top of this page.
+4. Update the status at the top of this page if anything changed.
 
 ## Issues and vulnerabilities
 
