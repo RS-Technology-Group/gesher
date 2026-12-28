@@ -21,6 +21,9 @@ public sealed class AppSettingsStore
 
     public AppSettings Current { get; private set; }
 
+    /// <summary>Images the user chose for iPhone apps. The daemon reads them from here.</summary>
+    public string IconDirectory => Path.Combine(Path.GetDirectoryName(Path.GetFullPath(_path))!, "app-icons");
+
     public static string DefaultPath => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "gesher", "app-settings.json");
 

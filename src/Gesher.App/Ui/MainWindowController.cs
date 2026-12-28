@@ -58,6 +58,8 @@ public sealed class MainWindowController : IAsyncDisposable
     private readonly Gtk.ScrolledWindow _threadScroll;
     private int _messageRevision;
     private readonly Gtk.DropDown _appFilter;
+    private readonly Gtk.Button _clearAllButton;
+    private readonly Dictionary<string, string> _appIcons = new(StringComparer.OrdinalIgnoreCase);
     private readonly Gtk.Stack _notificationsStack;
     private readonly Gtk.Stack _messagesStack;
     private readonly Adw.NavigationView _messagesNav;
@@ -332,6 +334,10 @@ public sealed class MainWindowController : IAsyncDisposable
         _appFilter.OnNotify += OnAppFilterNotify;
         _filterOptions.Add(new AppFilterOption(NotificationFeedPresenter.AllAppsId, UiText.T("feed.all_apps")));
 
+        _clearAllButton = Gtk.Button.NewWithLabel(UiText.T("feed.clear_all"));
+        _clearAllButton.Sensitive = false;
+        _clearAllButton.OnClicked += (_, _) => OnClearAllClicked();
+
         Gtk.Label filterLabel = Gtk.Label.New(UiText.T("feed.app"));
         filterLabel.AddCssClass("dim-label");
         filterLabel.SetXalign(0f);
@@ -342,7 +348,10 @@ public sealed class MainWindowController : IAsyncDisposable
         filterBox.SetMarginStart(12);
         filterBox.SetMarginEnd(12);
         filterBox.Append(filterLabel);
-        filterBox.Append(_appFilter);
+        Gtk.Box filterRow = Gtk.Box.New(Gtk.Orientation.Horizontal, 6);
+        filterRow.Append(_appFilter);
+        filterRow.Append(_clearAllButton);
+        filterBox.Append(filterRow);
 
         _notificationsList = Gtk.ListBox.New();
         _notificationsList.SetSelectionMode(Gtk.SelectionMode.Browse);
@@ -530,6 +539,14 @@ public sealed class MainWindowController : IAsyncDisposable
         _appBanners.Sensitive = _callBanners.Sensitive = false;
         banners.Add(_appBanners);
         banners.Add(_callBanners);
+        Adw.ActionRow appsRow = Adw.ActionRow.New();
+        appsRow.SetTitle(UiText.T("settings.apps"));
+        appsRow.SetSubtitle(UiText.T("settings.apps_sub"));
+        appsRow.AddSuffix(Gtk.Image.NewFromIconName("go-next-symbolic"));
+        appsRow.SetActivatable(true);
+        appsRow.OnActivated += (_, _) => new AppSettingsDialog(
+            _client, _window, _settings.IconDirectory, () => _ = ReloadAppsAsync()).Present();
+        banners.Add(appsRow);
 
         _trayIconSwitch = AddSettingSwitch("settings.tray_icon", "settings.tray_icon_sub", show =>
         {
@@ -1049,7 +1066,7 @@ public sealed class MainWindowController : IAsyncDisposable
             ReplaceNotifications(notifications);
             ReplaceMessages(messages);
             ReplaceContacts(contacts);
-            _ = ReloadMutedAppsAsync();
+            _ = ReloadAppsAsync();
             _ = LoadBannersAsync(cancellationToken);
             _ = LoadReconnectAsync();
             _appFilter.Sensitive = true;
@@ -1145,6 +1162,11 @@ public sealed class MainWindowController : IAsyncDisposable
         if (state.NotificationCount == 0 && _notifications.Count > 0)
         {
             ReplaceNotifications([]);
+        }
+        else if (state.NotificationCount < _notifications.Count)
+        {
+            // Something was read or dismissed on the iPhone.
+            _ = ReloadAppsAsync();
         }
 
         if (state.MessageCount == 0)
@@ -1710,6 +1732,10 @@ public sealed class MainWindowController : IAsyncDisposable
         }
 
         RenderNotifications();
+        if (!_appIcons.ContainsKey(notification.AppIdentifier))
+        {
+            _ = ReloadAppsAsync();
+        }
     }
 
     private void UpsertMessage(MessageDto message)
@@ -2205,7 +2231,7 @@ public sealed class MainWindowController : IAsyncDisposable
         }
         else if (string.Equals(visible, "notifications", StringComparison.Ordinal))
         {
-            _ = ReloadMutedAppsAsync();
+            _ = ReloadAppsAsync();
         }
     }
 
@@ -2276,24 +2302,26 @@ public sealed class MainWindowController : IAsyncDisposable
         }
     }
 
-    private async Task ReloadMutedAppsAsync()
+    private async Task ReloadAppsAsync()
     {
         try
         {
-            IReadOnlyList<NotificationAppDto> apps =
-                await _client.GetNotificationAppsAsync(CancellationToken.None);
+            IReadOnlyList<AppPreferencesDto> apps = await _client.GetAppPreferencesAsync(CancellationToken.None);
+            IReadOnlyList<NotificationDto> items = await _client.GetNotificationsAsync(CancellationToken.None);
             RunOnUi(() =>
             {
                 _mutedApps.Clear();
-                foreach (NotificationAppDto app in apps)
+                _appIcons.Clear();
+                foreach (AppPreferencesDto app in apps)
                 {
-                    if (app.Blocked && !string.IsNullOrWhiteSpace(app.AppIdentifier))
+                    _appIcons[app.AppIdentifier] = app.Icon;
+                    if (app.Muted)
                     {
                         _mutedApps.Add(app.AppIdentifier);
                     }
                 }
 
-                RenderNotifications();
+                ReplaceNotifications(items);
             });
         }
         catch (Exception)
@@ -2329,7 +2357,7 @@ public sealed class MainWindowController : IAsyncDisposable
         }
         catch (Exception)
         {
-            await ReloadMutedAppsAsync();
+            await ReloadAppsAsync();
         }
     }
 
@@ -2394,6 +2422,8 @@ public sealed class MainWindowController : IAsyncDisposable
         _notificationsList.RemoveAll();
         _notificationRows.Clear();
 
+        _clearAllButton.Sensitive = visible.Count > 0;
+
         if (visible.Count == 0)
         {
             string? filter = string.IsNullOrWhiteSpace(_selectedAppId) ? null : _selectedAppId;
@@ -2416,6 +2446,7 @@ public sealed class MainWindowController : IAsyncDisposable
             row.SetSubtitleLines(3);
             row.SetTitleLines(2);
             row.SetActivatable(false);
+            row.AddPrefix(AppIconImage.Create(_appIcons.GetValueOrDefault(item.AppIdentifier ?? string.Empty)));
             string appId = item.AppIdentifier ?? string.Empty;
             bool muted = !string.IsNullOrWhiteSpace(appId) && _mutedApps.Contains(appId);
             Gtk.Button mute = Gtk.Button.NewFromIconName(
@@ -2439,6 +2470,44 @@ public sealed class MainWindowController : IAsyncDisposable
         }
 
         _notificationsStack.SetVisibleChildName("list");
+    }
+
+    private void OnClearAllClicked()
+    {
+        uint[] uids = NotificationFeedPresenter.Filter(_notifications, _selectedAppId).Select(n => n.Uid).ToArray();
+        if (uids.Length == 0)
+        {
+            return;
+        }
+
+        Adw.AlertDialog dialog = Adw.AlertDialog.New(UiText.T("feed.clear_title"), UiText.T("feed.clear_body"));
+        dialog.AddResponse("cancel", UiText.T("action.cancel"));
+        dialog.AddResponse("clear", UiText.T("feed.clear_all"));
+        dialog.SetResponseAppearance("clear", Adw.ResponseAppearance.Destructive);
+        dialog.SetDefaultResponse("cancel");
+        dialog.SetCloseResponse("cancel");
+        dialog.OnResponse += (sender, args) =>
+        {
+            if (string.Equals(args.Response, "clear", StringComparison.Ordinal))
+            {
+                _ = ClearAllAsync(uids);
+            }
+        };
+        dialog.Present(_window);
+    }
+
+    private async Task ClearAllAsync(uint[] uids)
+    {
+        try
+        {
+            await _client.ClearNotificationsAsync(uids, CancellationToken.None);
+        }
+        catch (Exception)
+        {
+            ShowSimpleDialog(UiText.T("feed.clear_all"), UiText.T("feed.clear_error"));
+        }
+
+        await ReloadAppsAsync();
     }
 
     private async Task OnDismissNotificationAsync(uint uid)

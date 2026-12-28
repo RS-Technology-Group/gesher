@@ -139,6 +139,27 @@ public static class SessionStateCodec
         return items;
     }
 
+    public static IReadOnlyList<AppPreferencesDto> ReadAppPreferences(ref Reader reader)
+    {
+        ArrayEnd end = reader.ReadArrayStart(DBusType.Struct);
+        List<AppPreferencesDto> items = [];
+        while (reader.HasNext(end))
+        {
+            reader.AlignStruct();
+            items.Add(new AppPreferencesDto(
+                reader.ReadString(),
+                reader.ReadString(),
+                reader.ReadString(),
+                reader.ReadString(),
+                reader.ReadString(),
+                reader.ReadBool(),
+                reader.ReadBool(),
+                reader.ReadBool()));
+        }
+
+        return items;
+    }
+
     private static string? EmptyToNull(string value) =>
         string.IsNullOrWhiteSpace(value) ? null : value;
 }

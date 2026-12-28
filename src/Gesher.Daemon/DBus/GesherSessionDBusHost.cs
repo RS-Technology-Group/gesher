@@ -1,5 +1,6 @@
 using Gesher.Application.Notifications;
 using Gesher.Application.Session;
+using Gesher.Contracts.Text;
 using Gesher.Contracts.V1;
 using Gesher.Core.Calls;
 using Gesher.Core.Messages;
@@ -130,6 +131,21 @@ public sealed class GesherSessionDBusHost : IPathMethodHandler, IAsyncDisposable
           </method>
           <method name="GetNotificationApps">
             <arg direction="out" type="a(ssb)" name="apps"/>
+          </method>
+          <method name="GetAppPreferences">
+            <arg direction="out" type="a(sssssbbb)" name="apps"/>
+          </method>
+          <method name="SetAppPreferences">
+            <arg direction="in" type="s" name="app_identifier"/>
+            <arg direction="in" type="s" name="display_name"/>
+            <arg direction="in" type="s" name="icon"/>
+            <arg direction="in" type="b" name="show_banners"/>
+            <arg direction="in" type="b" name="show_preview"/>
+            <arg direction="out" type="b" name="accepted"/>
+          </method>
+          <method name="ClearNotifications">
+            <arg direction="in" type="au" name="uids"/>
+            <arg direction="out" type="b" name="accepted"/>
           </method>
           <method name="SetNotificationAppBlocked">
             <arg direction="in" type="s" name="app_identifier"/>
@@ -296,11 +312,13 @@ public sealed class GesherSessionDBusHost : IPathMethodHandler, IAsyncDisposable
             "SetDesktopBanners" => signature == "bb",
             "SetAutoReconnect" or "SetReconnectPaused" => signature == "b",
             "SetNotificationAppBlocked" => signature == "sb",
+            "SetAppPreferences" => signature == "sssbb",
+            "ClearNotifications" => signature == "au",
             "GetState" or "RequestConnect" or "AcceptConsent" or "CancelEnrollment"
                 or "ConfirmDevice" or "RejectDevice" or "Disconnect" or "Reconnect"
                 or "ForgetPhone" or "RefreshAuthorization" or "GetContactCount"
                 or "GetContacts" or "GetMessageCount" or "ClearMemory" or "GetCallState"
-                or "GetNotifications" or "GetMessages" or "GetNotificationApps" or "GetDesktopBanners"
+                or "GetNotifications" or "GetMessages" or "GetNotificationApps" or "GetAppPreferences" or "GetDesktopBanners"
                 or "GetAutoReconnect"
                 or "AnswerCall" or "RejectCall" => signature.Length == 0,
             _ => false
@@ -470,6 +488,30 @@ public sealed class GesherSessionDBusHost : IPathMethodHandler, IAsyncDisposable
                         break;
                     case "GetNotificationApps":
                         ReplyNotificationApps(context, _controller.ListNotificationApps());
+                        break;
+                    case "GetAppPreferences":
+                        ReplyAppPreferences(context, _controller.ListNotificationAppSettings());
+                        break;
+                    case "SetAppPreferences":
+                    {
+                        Reader body = context.Request.GetBodyReader();
+                        string appId = body.ReadString();
+                        string name = PlainText.Sanitize(body.ReadString());
+                        string icon = body.ReadString();
+                        AppPreferences preferences = new(
+                            name.Length == 0 ? null : name,
+                            icon.Length == 0 ? null : icon,
+                            body.ReadBool(),
+                            body.ReadBool());
+                        ReplyBool(context, await _controller.SetNotificationAppPreferencesAsync(
+                            appId, preferences, context.RequestAborted));
+                        break;
+                    }
+                    case "ClearNotifications":
+                        await _controller.ClearNotificationsAsync(
+                            context.Request.GetBodyReader().ReadArrayOfUInt32(), context.RequestAborted);
+                        ReplyBool(context, true);
+                        EmitStateChanged();
                         break;
                     case "SetNotificationAppBlocked":
                     {
@@ -779,6 +821,34 @@ public sealed class GesherSessionDBusHost : IPathMethodHandler, IAsyncDisposable
                 }
 
                 writer.WriteArrayEnd(phones);
+            }
+
+            writer.WriteArrayEnd(array);
+            context.Reply(writer.CreateMessage());
+        }
+        finally
+        {
+            writer.Dispose();
+        }
+    }
+
+    private void ReplyAppPreferences(MethodContext context, IReadOnlyList<NotificationAppSettings> items)
+    {
+        MessageWriter writer = context.CreateReplyWriter("a(sssssbbb)");
+        try
+        {
+            ArrayStart array = writer.WriteArrayStart(DBusType.Struct);
+            foreach (NotificationAppSettings item in items)
+            {
+                writer.WriteStructureStart();
+                writer.WriteString(item.AppIdentifier);
+                writer.WriteString(item.DisplayName);
+                writer.WriteString(item.Preferences.Name ?? string.Empty);
+                writer.WriteString(_banners?.ResolveIcon(item.AppIdentifier) ?? AppIcons.Fallback);
+                writer.WriteString(item.Preferences.Icon ?? string.Empty);
+                writer.WriteBool(item.Muted);
+                writer.WriteBool(item.Preferences.ShowBanners);
+                writer.WriteBool(item.Preferences.ShowPreview);
             }
 
             writer.WriteArrayEnd(array);

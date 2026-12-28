@@ -115,6 +115,7 @@ builder.Services.AddSingleton<SessionController>();
 builder.Services.AddSingleton<BluezDeviceEventWatcher>();
 builder.Services.AddSingleton<GesherSessionDBusHost>();
 builder.Services.AddSingleton<IScreenLockProbe, Login1ScreenLockProbe>();
+builder.Services.AddSingleton(_ => new AppIconResolver(Path.Combine(dataDirectory, "app-icons")));
 builder.Services.AddSingleton<FreedesktopNotificationPublisher>();
 builder.Services.AddHostedService<Worker>();
 

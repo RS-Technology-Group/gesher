@@ -13,8 +13,8 @@ public sealed class AppNotificationCoalescerTests
 
         Assert.Equal(0u, plan.ReplacesId);
         Assert.Equal(1, plan.Count);
-        Assert.Equal("Indeed", plan.Summary);
-        Assert.Equal("Title\nBody", plan.Body);
+        Assert.Equal("Title", plan.Summary);
+        Assert.Equal("Body", plan.Body);
     }
 
     [Fact]
@@ -30,7 +30,7 @@ public sealed class AppNotificationCoalescerTests
 
         Assert.Equal(42u, second.ReplacesId);
         Assert.Equal(2, second.Count);
-        Assert.Equal("2 new\nB\ntwo", second.Body);
+        Assert.Equal(("B (2 new)", "two"), (second.Summary, second.Body));
     }
 
     [Fact]
@@ -46,7 +46,7 @@ public sealed class AppNotificationCoalescerTests
 
         Assert.Equal(0u, wa.ReplacesId);
         Assert.Equal(1, wa.Count);
-        Assert.Equal("WhatsApp", wa.Summary);
+        Assert.Equal("Ada", wa.Summary);
     }
 
     [Fact]
@@ -63,14 +63,26 @@ public sealed class AppNotificationCoalescerTests
 
         Assert.Equal(0u, again.ReplacesId);
         Assert.Equal(1, again.Count);
-        Assert.Equal("B\n2", again.Body);
+        Assert.Equal(("B", "2"), (again.Summary, again.Body));
     }
 
     [Fact]
-    public void FormatBody_HandlesEmptyParts()
+    public void FormatLatest_HandlesEmptyParts()
     {
-        Assert.Equal("hello", AppNotificationCoalescer.FormatBody(1, "", "hello"));
-        Assert.Equal("Title", AppNotificationCoalescer.FormatBody(1, "Title", ""));
-        Assert.Equal("3 new\nTitle\nBody", AppNotificationCoalescer.FormatBody(3, "Title", "Body"));
+        Assert.Equal(("App", "hello"), AppNotificationCoalescer.FormatLatest(1, "App", "", "hello"));
+        Assert.Equal(("Title", ""), AppNotificationCoalescer.FormatLatest(1, "App", "Title", "Title"));
+        Assert.Equal(("Title (3 new)", "Body"), AppNotificationCoalescer.FormatLatest(3, "App", "Title", "Body"));
+    }
+
+    [Fact]
+    public void Plan_WithoutPreview_HidesTitleAndMessage()
+    {
+        AppNotificationCoalescer coalescer = new();
+        AppNotificationCoalescer.PublishPlan plan = coalescer.Plan("a", "App", "Ada", "secret", showPreview: false);
+        Assert.Equal(("App", "New notification"), (plan.Summary, plan.Body));
+        coalescer.Remember("a", 9);
+        Assert.Equal("2 new notifications", coalescer.Plan("a", "App", "Ada", "secret", showPreview: false).Body);
+        Assert.Equal(9u, coalescer.Forget("A"));
+        Assert.Equal(0u, coalescer.Forget("A"));
     }
 }

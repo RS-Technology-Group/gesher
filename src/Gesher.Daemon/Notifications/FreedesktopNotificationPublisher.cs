@@ -22,6 +22,7 @@ public sealed class FreedesktopNotificationPublisher : IAsyncDisposable
     private readonly SessionController _session;
     private readonly IScreenLockProbe _screenLock;
     private readonly AppNotificationCoalescer _coalescer;
+    private readonly AppIconResolver _icons;
     private readonly DBusConnection _connection;
     private readonly object _gate = new();
     private IDisposable? _actionSubscription;
@@ -43,16 +44,19 @@ public sealed class FreedesktopNotificationPublisher : IAsyncDisposable
         AncsNotificationService notifications,
         CallEventService calls,
         SessionController session,
-        IScreenLockProbe screenLock)
-        : this(notifications, calls, session, screenLock, DBusAddress.Session!) { }
+        IScreenLockProbe screenLock,
+        AppIconResolver icons)
+        : this(notifications, calls, session, screenLock, DBusAddress.Session!, icons) { }
 
     internal FreedesktopNotificationPublisher(
         AncsNotificationService notifications,
         CallEventService calls,
         SessionController session,
         IScreenLockProbe screenLock,
-        string address)
+        string address,
+        AppIconResolver? icons = null)
     {
+        _icons = icons ?? new AppIconResolver(string.Empty, []);
         _notifications = notifications ?? throw new ArgumentNullException(nameof(notifications));
         _calls = calls ?? throw new ArgumentNullException(nameof(calls));
         _session = session ?? throw new ArgumentNullException(nameof(session));
@@ -178,6 +182,7 @@ public sealed class FreedesktopNotificationPublisher : IAsyncDisposable
             false, ObserverFlags.None, null);
 
         _session.DesktopBannersChanged += OnBannersChanged;
+        _session.NotificationAppChanged += OnAppChanged;
         _notifications.NotificationAdded += OnNotificationAdded;
         _notifications.NotificationRemoved += OnNotificationRemoved;
         _calls.CallChanged += OnCallChanged;
@@ -190,6 +195,7 @@ public sealed class FreedesktopNotificationPublisher : IAsyncDisposable
         if (_started)
         {
             _session.DesktopBannersChanged -= OnBannersChanged;
+            _session.NotificationAppChanged -= OnAppChanged;
             _notifications.NotificationAdded -= OnNotificationAdded;
             _notifications.NotificationRemoved -= OnNotificationRemoved;
             _calls.CallChanged -= OnCallChanged;
@@ -206,6 +212,8 @@ public sealed class FreedesktopNotificationPublisher : IAsyncDisposable
 
     private bool BannersEnabled(bool call) =>
         call ? _notifications.Apps.Banners.Calls : _notifications.Apps.Banners.Apps;
+
+    public string ResolveIcon(string appIdentifier) => _icons.Resolve(_notifications.Apps, appIdentifier);
 
     /// <summary>Exchanges the code from a click for its destination. Checks the lock and preferences again.</summary>
     public async Task<(string Kind, string Key)> ResolveActivationAsync(string code)
@@ -254,6 +262,23 @@ public sealed class FreedesktopNotificationPublisher : IAsyncDisposable
         _windowTokens.Remove(id);
         _bannerSources.Remove(id);
         _targets.Forget(id);
+    }
+
+    /// <summary>The visible banner may have an old name or a preview that is now off.</summary>
+    private void OnAppChanged(string appIdentifier)
+    {
+        uint id = _coalescer.Forget(appIdentifier);
+        if (id == 0)
+        {
+            return;
+        }
+
+        lock (_gate)
+        {
+            ForgetBannerUnlocked(id);
+        }
+
+        _ = CloseNotificationAsync(id);
     }
 
     private void OnBannersChanged()
@@ -317,7 +342,8 @@ public sealed class FreedesktopNotificationPublisher : IAsyncDisposable
             _removedSources.Remove(notification.Uid);
         }
 
-        if (notification.PreExisting || !BannersEnabled(false) || IsCallNotification(notification))
+        if (notification.PreExisting || !BannersEnabled(false) || IsCallNotification(notification) ||
+            !_notifications.Apps.GetPreferences(notification.AppIdentifier).ShowBanners)
         {
             return;
         }
@@ -400,6 +426,7 @@ public sealed class FreedesktopNotificationPublisher : IAsyncDisposable
             string appName = _notifications.ResolveAppDisplayName(notification.AppIdentifier);
             string title = PlainText.Sanitize(notification.Title);
             string message = PlainText.Sanitize(notification.Message);
+            string icon = _icons.Resolve(_notifications.Apps, notification.AppIdentifier);
             bool locked = await IsHiddenAsync();
             if (locked)
             {
@@ -409,7 +436,7 @@ public sealed class FreedesktopNotificationPublisher : IAsyncDisposable
                     title,
                     message);
                 await PublishAsync(summary, body, actions: [], sticky: false, replacesId: 0, hidden: true,
-                    source: notification.Uid);
+                    source: notification.Uid, appName: appName, icon: icon);
                 return;
             }
 
@@ -417,7 +444,8 @@ public sealed class FreedesktopNotificationPublisher : IAsyncDisposable
                 notification.AppIdentifier,
                 appName,
                 title,
-                message);
+                message,
+                _notifications.Apps.GetPreferences(notification.AppIdentifier).ShowPreview);
             (string safeSummary, string safeBody) = DesktopNotificationPrivacy.ForApp(
                 screenLocked: false,
                 appName,
@@ -430,7 +458,9 @@ public sealed class FreedesktopNotificationPublisher : IAsyncDisposable
                 sticky: false,
                 plan.ReplacesId,
                 target: target,
-                source: notification.Uid);
+                source: notification.Uid,
+                appName: appName,
+                icon: icon);
             _coalescer.Remember(plan.AppIdentifier, id);
         }
         catch (Exception)
@@ -619,7 +649,9 @@ public sealed class FreedesktopNotificationPublisher : IAsyncDisposable
         bool hidden = false,
         bool call = false,
         ActivationTarget? target = null,
-        uint? source = null)
+        uint? source = null,
+        string? appName = null,
+        string? icon = null)
     {
         // A hidden banner has no click target, so nothing opens later, after the screen unlocks.
         if (hidden)
@@ -648,6 +680,12 @@ public sealed class FreedesktopNotificationPublisher : IAsyncDisposable
             ["urgency"] = VariantValue.Byte(sticky ? (byte)2 : (byte)1),
             ["category"] = VariantValue.String(sticky ? "call.incoming" : "im")
         };
+        // The header icon is small and one color. Show a real logo or the user's image next to the text too.
+        if (icon is not null && icon != AppIcons.Fallback && !icon.EndsWith("-symbolic", StringComparison.Ordinal))
+        {
+            hints["image-path"] = VariantValue.String(icon);
+        }
+
         if (sticky)
         {
             hints["resident"] = VariantValue.Bool(true);
@@ -665,9 +703,11 @@ public sealed class FreedesktopNotificationPublisher : IAsyncDisposable
                     @interface: Interface,
                     signature: "susssasa{sv}i",
                     member: "Notify");
-                writer.WriteString("Gesher");
+                // The desktop shows this name and icon above the text.
+                string safeName = PlainText.Sanitize(appName);
+                writer.WriteString(safeName.Length == 0 ? "Gesher" : $"{safeName} · Gesher");
                 writer.WriteUInt32(replacesId);
-                writer.WriteString("phone");
+                writer.WriteString(icon ?? AppIcons.Fallback);
                 writer.WriteString(summary);
                 writer.WriteString(body);
                 writer.WriteArray(actions);

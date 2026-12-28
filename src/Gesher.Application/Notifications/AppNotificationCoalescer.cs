@@ -5,7 +5,7 @@ public sealed class AppNotificationCoalescer
     private readonly Dictionary<string, Slot> _slots = new(StringComparer.OrdinalIgnoreCase);
     private readonly object _gate = new();
 
-    public PublishPlan Plan(string appIdentifier, string appDisplayName, string title, string message)
+    public PublishPlan Plan(string appIdentifier, string appDisplayName, string title, string message, bool showPreview = true)
     {
         string appId = string.IsNullOrWhiteSpace(appIdentifier) ? "app" : appIdentifier.Trim();
         string appName = string.IsNullOrWhiteSpace(appDisplayName) ? appId : appDisplayName.Trim();
@@ -18,12 +18,10 @@ public sealed class AppNotificationCoalescer
             int count = (existing?.Count ?? 0) + 1;
             uint replacesId = existing?.NotificationId ?? 0;
             _slots[appId] = new Slot(replacesId, count, cleanTitle, cleanBody);
-            return new PublishPlan(
-                appId,
-                replacesId,
-                count,
-                appName,
-                FormatBody(count, cleanTitle, cleanBody));
+            (string summary, string body) = showPreview
+                ? FormatLatest(count, appName, cleanTitle, cleanBody)
+                : (appName, count == 1 ? "New notification" : $"{count} new notifications");
+            return new PublishPlan(appId, replacesId, count, summary, body);
         }
     }
 
@@ -76,32 +74,21 @@ public sealed class AppNotificationCoalescer
         }
     }
 
-    public static string FormatBody(int count, string title, string message)
+    /// <summary>Stops grouping with the current banner and returns its identifier, or zero.</summary>
+    public uint Forget(string appIdentifier)
     {
-        string latest = ComposeLatest(title, message);
-        if (count <= 1)
+        lock (_gate)
         {
-            return latest;
+            return _slots.Remove(appIdentifier.Trim(), out Slot? slot) ? slot.NotificationId : 0;
         }
-
-        string label = count == 2 ? "2 new" : $"{count} new";
-        return string.IsNullOrWhiteSpace(latest) ? label : $"{label}\n{latest}";
     }
 
-    private static string ComposeLatest(string title, string message)
+    /// <summary>The first line has the sender or title. The second line has the message.</summary>
+    public static (string Summary, string Body) FormatLatest(int count, string appName, string title, string message)
     {
-        if (string.IsNullOrWhiteSpace(title))
-        {
-            return message;
-        }
-
-        if (string.IsNullOrWhiteSpace(message) ||
-            string.Equals(title, message, StringComparison.Ordinal))
-        {
-            return title;
-        }
-
-        return $"{title}\n{message}";
+        string summary = string.IsNullOrWhiteSpace(title) ? appName : title;
+        string body = string.Equals(title, message, StringComparison.Ordinal) ? string.Empty : message;
+        return (count <= 1 ? summary : $"{summary} ({count} new)", body);
     }
 
     private sealed record Slot(uint NotificationId, int Count, string LastTitle, string LastBody);

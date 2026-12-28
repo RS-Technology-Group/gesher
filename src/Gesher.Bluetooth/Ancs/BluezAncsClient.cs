@@ -27,6 +27,12 @@ public sealed class BluezAncsClient : IAncsClient, IAsyncDisposable
     private readonly ConcurrentDictionary<uint, List<byte>> _attributeBuffers = new();
     private readonly ConcurrentDictionary<uint, (byte CategoryId, bool PreExisting)> _pendingEvents = new();
     private readonly ConcurrentDictionary<uint, CancellationTokenSource> _attributeFlushDelays = new();
+    private readonly ConcurrentDictionary<uint, byte> _waitingForName = new();
+    private readonly ConcurrentDictionary<string, Task> _nameQueries = new(StringComparer.OrdinalIgnoreCase);
+    private readonly SemaphoreSlim _nameGate = new(1);
+    private readonly List<byte> _nameBuffer = [];
+    private (string App, TaskCompletionSource Done)? _nameQuery;
+    private static readonly TimeSpan NameTimeout = TimeSpan.FromSeconds(1.5);
     private const int AttributeFlushDelayMs = 450;
     private const int AttributeFlushDelayAppOnlyMs = 1800;
     private IDisposable? _subscription;
@@ -175,6 +181,8 @@ public sealed class BluezAncsClient : IAncsClient, IAsyncDisposable
         _attributeFlushDelays.Clear();
         _attributeBuffers.Clear();
         _pendingEvents.Clear();
+        _waitingForName.Clear();
+        _nameQueries.Clear();
         if (ns is not null)
         {
             try { await StopNotifyAsync(ns); } catch (DBusExceptionBase) { }
@@ -263,6 +271,7 @@ public sealed class BluezAncsClient : IAncsClient, IAsyncDisposable
 
         if (eventId == AncsEventParser.EventRemoved)
         {
+            _waitingForName.TryRemove(uid, out _);
             _notifications.Remove(uid);
             _attributeBuffers.TryRemove(uid, out _);
             _pendingEvents.TryRemove(uid, out _);
@@ -290,6 +299,11 @@ public sealed class BluezAncsClient : IAncsClient, IAsyncDisposable
     private void HandleDataSource(byte[] chunk)
     {
         if (chunk.Length == 0)
+        {
+            return;
+        }
+
+        if (TryHandleAppName(chunk))
         {
             return;
         }
@@ -433,14 +447,102 @@ public sealed class BluezAncsClient : IAncsClient, IAsyncDisposable
         CancelAttributeFlush(uid);
         _pendingEvents.TryRemove(uid, out (byte CategoryId, bool PreExisting) pending);
         DateTimeOffset receivedAt = occurredAt ?? _clock.UtcNow;
-        _notifications.TryAdd(new AncsNotification(
+        AncsNotification notification = new(
             uid,
             pending.CategoryId,
             app,
             title,
             message,
             receivedAt,
-            pending.PreExisting));
+            pending.PreExisting);
+
+        // Ask the iPhone for the app name first, so the banner shows it. Never delay an incoming call.
+        if (pending.CategoryId == AncsCategories.IncomingCall || EnsureAppName(app) is not { IsCompleted: false } query)
+        {
+            _notifications.TryAdd(notification);
+            return;
+        }
+
+        _waitingForName[uid] = 0;
+        _ = AddAfterNameAsync(notification, query);
+    }
+
+    private async Task AddAfterNameAsync(AncsNotification notification, Task query)
+    {
+        await Task.WhenAny(query, Task.Delay(NameTimeout));
+        if (_waitingForName.TryRemove(notification.Uid, out _))
+        {
+            _notifications.TryAdd(notification);
+        }
+    }
+
+    /// <summary>Asks once per app and connection. Returns null when there is nothing to wait for.</summary>
+    private Task? EnsureAppName(string app)
+    {
+        string? controlPoint;
+        lock (_gate)
+        {
+            controlPoint = _controlPointPath;
+        }
+
+        return controlPoint is null || string.IsNullOrWhiteSpace(app) || app.Contains('\0') ||
+               _notifications.Apps.HasPhoneName(app)
+            ? null
+            : _nameQueries.GetOrAdd(app, id => QueryAppNameAsync(id, controlPoint));
+    }
+
+    private async Task QueryAppNameAsync(string app, string controlPoint)
+    {
+        await _nameGate.WaitAsync();
+        TaskCompletionSource done = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        try
+        {
+            lock (_nameBuffer)
+            {
+                _nameBuffer.Clear();
+                _nameQuery = (app, done);
+            }
+
+            await WriteValueAsync(controlPoint, AncsCommands.BuildGetAppAttributes(app));
+            await Task.WhenAny(done.Task, Task.Delay(NameTimeout));
+        }
+        catch (Exception)
+        {
+            // The local catalog has a fallback name.
+        }
+        finally
+        {
+            lock (_nameBuffer)
+            {
+                _nameQuery = null;
+                _nameBuffer.Clear();
+            }
+
+            _nameGate.Release();
+        }
+    }
+
+    private bool TryHandleAppName(byte[] chunk)
+    {
+        lock (_nameBuffer)
+        {
+            if (_nameQuery is not { } query ||
+                (_nameBuffer.Count == 0 && !AncsEventParser.StartsAppResponse(chunk, query.App)))
+            {
+                return false;
+            }
+
+            _nameBuffer.AddRange(chunk);
+            if (AncsEventParser.TryParseAppName(CollectionsMarshal.AsSpan(_nameBuffer), query.App, out string name))
+            {
+                _notifications.Apps.SetPhoneName(query.App, name);
+                _nameQuery = null;
+                _nameBuffer.Clear();
+                query.Done.TrySetResult();
+            }
+
+            return true;
+        }
     }
 
     private async Task EnsureLeConnectedAsync(string devicePath)

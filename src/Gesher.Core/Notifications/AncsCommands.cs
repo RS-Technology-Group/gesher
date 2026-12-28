@@ -3,7 +3,9 @@ namespace Gesher.Core.Notifications;
 public static class AncsCommands
 {
     public const byte GetNotificationAttributes = 0x00;
+    public const byte GetAppAttributes = 0x01;
     public const byte PerformNotificationAction = 0x02;
+    public const byte AppAttributeDisplayName = 0;
     public const byte ActionIdPositive = 0x00;
     public const byte ActionIdNegative = 0x01;
     public const byte AttributeAppIdentifier = 0;
@@ -32,6 +34,9 @@ public static class AncsCommands
             AttributeMessage, messageLen[0], messageLen[1]
         ];
     }
+
+    public static byte[] BuildGetAppAttributes(string appIdentifier) =>
+        [GetAppAttributes, .. System.Text.Encoding.UTF8.GetBytes(appIdentifier), 0, AppAttributeDisplayName];
 
     public static byte[] BuildPerformNotificationAction(uint notificationUid, byte actionId)
     {

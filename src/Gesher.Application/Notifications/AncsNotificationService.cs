@@ -27,6 +27,7 @@ public sealed class AncsNotificationService
     public bool TryAdd(AncsNotification notification)
     {
         ArgumentNullException.ThrowIfNull(notification);
+        _apps.MarkSeen(notification.AppIdentifier, notification.CategoryId);
         if (_apps.IsBlocked(notification.AppIdentifier))
         {
             return false;
