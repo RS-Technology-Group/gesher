@@ -79,7 +79,7 @@ Releases are signed with this OpenPGP key, `Gesher Releases <infra@rsouza.dev>`,
 BB1C D50D 2D0F 51F3 A705  9F3F 5611 7BC6 6E71 AD33
 ```
 
-The current 0.1.0 release predates this key and is unsigned. Do not trust a signature made with any other key.
+The original unsigned 0.1.0 package has been withdrawn. Do not trust a signature made with any other key.
 
 For a signed release, download all of its files into an empty directory. Get the public key from `packaging/release-key.asc` and compare its fingerprint with the one above:
 

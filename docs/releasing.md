@@ -42,19 +42,11 @@ gh release create v<version> --verify-tag --draft --prerelease \
 
 Before 1.0, always mark the release as a pre-release. Review the draft, download its files and run `verify-release.sh` on them. Publish only after the owner approves.
 
-## Replacing the first 0.1.0 release
+## Upgrading from 0.1.0
 
-The owner decided to keep version 0.1.0 for the next package. The current GitHub release is unsigned, has no inventories and is not marked as a pre-release. Its tag points to older source code.
+The original unsigned package and its checksum were withdrawn. Leave the historical tag and release in place. Prepare 0.2.0 as a new experimental pre-release with its own signed tag after approval.
 
-Replacing it changes a published tag and its files, so each step needs owner approval:
-
-1. Back up the current release files and record the commit of the current tag.
-2. Finish the pending history review (GS-001), because it may change commit IDs.
-3. Move the tag to the approved commit as a signed tag.
-4. Replace all release files with the signed candidate and mark the release as a pre-release.
-5. Ask anyone who installed the first package to reinstall. APT does not offer an update when the version is the same.
-
-To roll back, restore the backed-up tag and files.
+Test both a clean install and an upgrade in an isolated environment. Verify that the package manager recognizes the newer version, that registration and preferences survive, and that the daemon starts with its updated AppArmor profile. Do not use private copies of the withdrawn package as public test fixtures.
 
 ## Build provenance
 
