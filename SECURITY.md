@@ -8,7 +8,7 @@ Only the latest tagged release and `main` receive security fixes while Gesher is
 
 Do **not** open a public issue for security findings.
 
-Use GitHub private vulnerability reporting when available, or email [security@rsouza.dev](mailto:security@rsouza.dev).
+Use [GitHub private vulnerability reporting](https://github.com/RS-Technology-Group/gesher/security/advisories/new), or email [security@rsouza.dev](mailto:security@rsouza.dev).
 
 Please include:
 
@@ -69,7 +69,7 @@ A same-user UID check alone cannot distinguish desktop clients. Directed signals
 
 Restore audits all dependencies at low severity and above. CI rejects any reported advisory, failed query or unexpected audit output. Gitleaks scans fetched history and the checkout. It does not detect every personal identifier.
 
-The private repository previously rejected CodeQL uploads because code scanning was unavailable. CI runs C# analysis and checks the local SARIF for findings. Before release, verify successful analysis and upload with code scanning available, review alerts and record the result. Local checks alone do not clear this gate.
+CI runs CodeQL for C#, uploads the results to GitHub code scanning and fails on any finding. Before release, verify the analysis and upload for `main`, review alerts and record the result. Local checks alone do not clear this gate.
 
 ## Verifying releases
 
