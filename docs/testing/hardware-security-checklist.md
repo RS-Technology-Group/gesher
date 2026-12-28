@@ -13,6 +13,7 @@ Use a dedicated test account, synthetic data and authorized devices. Record the 
 ## Privacy and calls
 
 - [ ] Follow [session privacy checks](post-session-inspection.md), including locked banners, transfer interruption and diagnostics.
+- [ ] For a contact with several numbers, check that Call and Message use the chosen one.
 - [ ] With test recipients only, check cellular and FaceTime calls separately. Answer on the phone and from the desktop in separate trials. Verify two-way audio.
 - [ ] Make two or three consecutive test calls. Verify that the default speaker and microphone return after each hangup.
 - [ ] Check that disconnect stops new alerts and call audio. Verify that manual disconnect, quit and forget stop automatic reconnection.

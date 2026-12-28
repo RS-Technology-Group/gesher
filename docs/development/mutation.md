@@ -32,7 +32,9 @@ HTML report: `StrykerOutput/**/reports/mutation-report.html`.
 
 Per-file (tested mutants): `BMessageParser` **81.44%**, `AncsEventParser` **80.30%**, `VCardParser` **75.32%**, `EnrollmentMachine` 82.26%, `ExclusivePhoneRegistry` / `AncsCommands` 100%.
 
+## Latest CI result (28/12/2026)
 
+Pull request #16 scored **80.60%** with the same scope: 295 mutants killed, 67 survived and no timeouts.
 
 ## CI
 

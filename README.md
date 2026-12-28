@@ -13,6 +13,7 @@ Maintained by [RS Technology Group LLC](https://rsouza.dev).
 
 - Connect, disconnect or quit from the tray. Choose whether to start at login or reconnect automatically.
 - Click a notification to open the relevant view on an unlocked desktop.
+- Call or message any number of a contact.
 - Choose which apps can show desktop banners and message previews. **Clear all** also dismisses notifications on the phone.
 
 **Status:** pre-1.0 / experimental. Do not use for high-risk data while independent review is pending.
