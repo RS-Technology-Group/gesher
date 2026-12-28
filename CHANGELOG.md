@@ -33,6 +33,7 @@
 - Enable the call buttons again when answering or declining fails, and enable Hang up after answering.
 - Add window buttons to the pairing and call screens.
 - Enforce the AppArmor profile of the service. Rewrite the profile of the app, which still only logs.
+- Add issue forms, a pull request template and the proposed rules for `main`.
 
 ## 0.1.0
 

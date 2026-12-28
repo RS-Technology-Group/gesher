@@ -1,0 +1,72 @@
+name: Bug report
+description: Something in Gesher does not work as described.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Issues are visible to everyone who can see this repository. Do not include names, phone numbers, Bluetooth addresses, message text or contacts, also in screenshots. For a security problem, use the private channel in SECURITY.md.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Use made-up names and messages.
+      placeholder: |
+        1. Open Gesher
+        2. ...
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Pairing or connection
+        - Notifications
+        - Messages
+        - Contacts
+        - Calls or call audio
+        - Window, tray or settings
+        - Accessibility
+        - Installation
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Gesher version
+      description: See Settings > About, or run `dpkg-query -W gesher`.
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: Linux distribution and desktop
+      placeholder: Ubuntu 26.04, GNOME 50, Wayland
+    validations:
+      required: true
+  - type: input
+    id: phone
+    attributes:
+      label: iPhone model and iOS version
+      placeholder: iPhone 15, iOS 26.1
+  - type: textarea
+    id: diagnose
+    attributes:
+      label: Diagnostic report
+      description: Optional. Output of `/usr/lib/gesher/scripts/gesher-diagnose.sh`. Read it before you paste it.
+      render: text
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: Privacy
+      options:
+        - label: I checked the text, logs and images, and they contain no personal information.
+          required: true
