@@ -16,7 +16,7 @@ Decision (Fase 8): **framework-dependent** binaries + Ubuntu `dotnet-runtime-10.
 | `/usr/share/icons/hicolor/*/apps/gesher.png` | App icon PNGs 16–512 | No |
 | `/usr/share/icons/hicolor/scalable/apps/gesher.svg` | App icon SVG (monoline 7c) | No |
 | `/usr/share/icons/hicolor/symbolic/apps/gesher-symbolic.svg` | Symbolic icon | No |
-| `/etc/apparmor.d/gesher.daemon` | AppArmor (complain), conffile | Loaded on install and upgrade, then at boot |
+| `/etc/apparmor.d/gesher.daemon` | AppArmor (enforce), conffile | Loaded on install and upgrade, then at boot |
 | `/etc/apparmor.d/gesher.app` | AppArmor (complain), conffile | Loaded on install and upgrade, then at boot |
 | `/usr/share/doc/gesher/` | License, third-party notices and changelog | No |
 
