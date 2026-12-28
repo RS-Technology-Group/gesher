@@ -2,6 +2,7 @@ using Gesher.Application.Authorization;
 using Gesher.Application.Calls;
 using Gesher.Application.Contacts;
 using Gesher.Application.Enrollment;
+using Gesher.Application.Localization;
 using Gesher.Application.Messages;
 using Gesher.Application.Notifications;
 using Gesher.Application.Persistence;
@@ -23,6 +24,7 @@ using Gesher.Daemon.DBus;
 using Gesher.Daemon.Notifications;
 using Gesher.Daemon.Session;
 
+BannerText.UseCulture(System.Globalization.CultureInfo.CurrentUICulture);
 Environment.SetEnvironmentVariable("DOTNET_HOSTBUILDER__RELOADCONFIGONCHANGE", "false");
 var builder = Host.CreateApplicationBuilder(args);
 

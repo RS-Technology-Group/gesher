@@ -74,7 +74,7 @@ internal static class MessageComposer
         emoji.SetIconName("emoji-people-symbolic");
         emoji.AddCssClass("flat");
         emoji.AddCssClass("circular");
-        A11y.Name(emoji, UiText.T("msg.emoji"));
+        A11y.IconButton(emoji, UiText.T("msg.emoji"));
         Gtk.EmojiChooser picker = Gtk.EmojiChooser.New();
         emoji.SetPopover(picker);
         picker.OnEmojiPicked += (_, args) =>

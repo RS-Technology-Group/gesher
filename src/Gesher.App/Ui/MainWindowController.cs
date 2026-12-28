@@ -99,6 +99,7 @@ public sealed class MainWindowController : IAsyncDisposable
     private bool _browsingUnregistered;
     private string? _pendingActivation;
     private bool _loaded;
+    private bool _starting;
     private readonly Dictionary<uint, Gtk.Widget> _notificationRows = [];
     private bool _busyPhoneAction;
     private bool _quitting;
@@ -182,7 +183,7 @@ public sealed class MainWindowController : IAsyncDisposable
         _statusTitle.SetJustify(Gtk.Justification.Center);
         _statusTitle.SetHalign(Gtk.Align.Center);
 
-        _statusConnection = Gtk.Label.New("Connecting to daemon…");
+        _statusConnection = Gtk.Label.New(UiText.T("service.connecting"));
         _statusConnection.AddCssClass("dim-label");
         _statusConnection.SetWrap(true);
         _statusConnection.SetJustify(Gtk.Justification.Center);
@@ -273,7 +274,7 @@ public sealed class MainWindowController : IAsyncDisposable
         statusScrolled.SetChild(statusClamp);
         statusScrolled.SetVexpand(true);
 
-        _viewStack.AddTitledWithIcon(statusScrolled, "status", "Status", "computer-symbolic");
+        _viewStack.AddTitledWithIcon(statusScrolled, "status", UiText.T("nav.status"), "computer-symbolic");
 
         _contactsSearch = Gtk.SearchEntry.New();
         _contactsSearch.SetPlaceholderText(UiText.T("contacts.search_placeholder"));
@@ -326,7 +327,7 @@ public sealed class MainWindowController : IAsyncDisposable
         _viewStack.AddTitledWithIcon(
             contactsClamp,
             "contacts",
-            "Contacts",
+            UiText.T("status.contacts_title"),
             "avatar-default-symbolic");
 
         _appFilter = Gtk.DropDown.NewFromStrings([UiText.T("feed.all_apps")]);
@@ -389,7 +390,7 @@ public sealed class MainWindowController : IAsyncDisposable
         _viewStack.AddTitledWithIcon(
             notificationsClamp,
             "notifications",
-            "Notifications",
+            UiText.T("status.notifications_title"),
             "preferences-system-notifications-symbolic");
 
         _messagesList = Gtk.ListBox.New();
@@ -423,7 +424,7 @@ public sealed class MainWindowController : IAsyncDisposable
         messagesListClamp.SetMaximumSize(560);
         messagesListClamp.SetChild(_messagesStack);
 
-        _messagesListPage = Adw.NavigationPage.New(messagesListClamp, "Messages");
+        _messagesListPage = Adw.NavigationPage.New(messagesListClamp, UiText.T("status.messages_title"));
         _messagesListPage.SetTag("list");
 
         _threadList = Gtk.ListBox.New();
@@ -460,7 +461,7 @@ public sealed class MainWindowController : IAsyncDisposable
         threadToolbar.AddTopBar(threadHeader);
         threadToolbar.SetContent(threadClamp);
 
-        _threadPage = Adw.NavigationPage.New(threadToolbar, "Conversation");
+        _threadPage = Adw.NavigationPage.New(threadToolbar, UiText.T("msg.conversation"));
         _threadPage.SetTag("thread");
         _threadPage.SetCanPop(true);
 
@@ -475,7 +476,7 @@ public sealed class MainWindowController : IAsyncDisposable
         _viewStack.AddTitledWithIcon(
             _messagesNav,
             "messages",
-            "Messages",
+            UiText.T("status.messages_title"),
             "mail-unread-symbolic");
 
         Adw.ActionRow clearMemoryRow = Adw.ActionRow.New();
@@ -609,7 +610,7 @@ public sealed class MainWindowController : IAsyncDisposable
         _viewStack.AddTitledWithIcon(
             settingsScrolled,
             "settings",
-            UiText.T("settings.title"),
+            UiText.T("nav.settings"),
             "emblem-system-symbolic");
 
         _switcherTitle = Adw.ViewSwitcherTitle.New();
@@ -711,8 +712,8 @@ public sealed class MainWindowController : IAsyncDisposable
 
         _callPage = Adw.StatusPage.New();
         _callPage.IconName = "call-start-symbolic";
-        _callPage.Title = "Call";
-        _callPage.Description = "Incoming call";
+        _callPage.Title = UiText.T("status.call_title");
+        _callPage.Description = UiText.T("call.incoming");
         _callPage.SetChild(callBody);
 
         _enrollmentDetail = Gtk.Label.New(string.Empty);
@@ -784,13 +785,21 @@ public sealed class MainWindowController : IAsyncDisposable
         _rootStack = Gtk.Stack.New();
         _rootStack.SetTransitionType(Gtk.StackTransitionType.Crossfade);
         _rootStack.AddNamed(toolbar, "shell");
-        _rootStack.AddNamed(_callPage, "call");
-        _rootStack.AddNamed(_enrollmentPage, "enrollment");
+        _rootStack.AddNamed(WithTitleBar(_callPage), "call");
+        _rootStack.AddNamed(WithTitleBar(_enrollmentPage), "enrollment");
         _rootStack.SetVisibleChildName("shell");
         _window.SetContent(_rootStack);
         ConfigureAccessibility();
         InstallShortcuts();
 
+        _client.ServiceAvailabilityChanged += available =>
+        {
+            GLib.Functions.IdleAdd(GLib.Constants.PRIORITY_DEFAULT_IDLE, () =>
+            {
+                OnServiceAvailabilityChanged(available);
+                return false;
+            });
+        };
         _client.StateChanged += state =>
         {
             GLib.Functions.IdleAdd(GLib.Constants.PRIORITY_DEFAULT_IDLE, () =>
@@ -823,6 +832,17 @@ public sealed class MainWindowController : IAsyncDisposable
                 return false;
             });
         };
+    }
+
+    /// <summary>Gives a full-window page the buttons to move and close the window.</summary>
+    private static Adw.ToolbarView WithTitleBar(Gtk.Widget page)
+    {
+        Adw.HeaderBar header = Adw.HeaderBar.New();
+        header.SetShowTitle(false);
+        Adw.ToolbarView view = Adw.ToolbarView.New();
+        view.AddTopBar(header);
+        view.SetContent(page);
+        return view;
     }
 
     public Adw.ApplicationWindow Window => _window;
@@ -1043,11 +1063,19 @@ public sealed class MainWindowController : IAsyncDisposable
     /// <summary>Keeps trying: at login the app can start before the daemon is ready.</summary>
     public async Task StartAsync()
     {
+        if (_starting)
+        {
+            return;
+        }
+
+        _starting = true;
         _ = LoadAutostartAsync();
         while (!_disposed && !await TryStartAsync(CancellationToken.None))
         {
             await Task.Delay(TimeSpan.FromSeconds(3));
         }
+
+        _starting = false;
     }
 
     private async Task<bool> TryStartAsync(CancellationToken cancellationToken)
@@ -1080,25 +1108,53 @@ public sealed class MainWindowController : IAsyncDisposable
         }
         catch (Exception)
         {
-            SetStatusHeader(
-                "Gesher",
-                "Daemon unavailable.\nTrying again…",
-                "dialog-error-symbolic");
-            _connectButton.Visible = false;
-            _connectButton.Sensitive = false;
-            _phoneActions.Visible = false;
-            _appFilter.Sensitive = false;
-            _notificationsEmpty.Title = "Daemon unavailable";
-            _notificationsEmpty.Description = "Trying again…";
-            _notificationsStack.SetVisibleChildName("empty");
-            _messagesEmpty.Title = "Daemon unavailable";
-            _messagesEmpty.Description = "Trying again…";
-            _messagesStack.SetVisibleChildName("empty");
-            _contactsEmpty.Title = "Daemon unavailable";
-            _contactsEmpty.Description = "Trying again…";
-            _contactsStack.SetVisibleChildName("empty");
+            ShowServiceUnavailable();
             return false;
         }
+    }
+
+    private void OnServiceAvailabilityChanged(bool available)
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        if (available)
+        {
+            _ = StartAsync();
+            return;
+        }
+
+        // Nothing on screen is live any more. A ringing call must not hold the window.
+        _loaded = false;
+        _state = null;
+        ApplyCall(new CallStateDto { Phase = "Idle" });
+        ReplaceNotifications([]);
+        ReplaceMessages([]);
+        ReplaceContacts([]);
+        ShowServiceUnavailable();
+    }
+
+    private void ShowServiceUnavailable()
+    {
+        SetStatusHeader(
+            UiText.T("app.name"),
+            $"{UiText.T("service.unavailable")}\n{UiText.T("service.retrying")}",
+            "dialog-error-symbolic");
+        _connectButton.Visible = false;
+        _connectButton.Sensitive = false;
+        _phoneActions.Visible = false;
+        _appFilter.Sensitive = false;
+        _notificationsEmpty.Title = UiText.T("service.unavailable");
+        _notificationsEmpty.Description = UiText.T("service.retrying");
+        _notificationsStack.SetVisibleChildName("empty");
+        _messagesEmpty.Title = UiText.T("service.unavailable");
+        _messagesEmpty.Description = UiText.T("service.retrying");
+        _messagesStack.SetVisibleChildName("empty");
+        _contactsEmpty.Title = UiText.T("service.unavailable");
+        _contactsEmpty.Description = UiText.T("service.retrying");
+        _contactsStack.SetVisibleChildName("empty");
     }
 
     public async ValueTask DisposeAsync()
@@ -1212,6 +1268,7 @@ public sealed class MainWindowController : IAsyncDisposable
         string? previousPhase = _call?.Phase;
         _activeSince = CallScreenPresenter.ActiveSince(call, _activeSince, previousPhase);
         _call = call;
+        _busyCallAction &= string.Equals(previousPhase, call.Phase, StringComparison.Ordinal);
         if (_state is not null)
         {
             string? callLine = SessionStatusPresenter.CallSubtitle(call);
@@ -1272,9 +1329,9 @@ public sealed class MainWindowController : IAsyncDisposable
         switch (mode)
         {
             case EnrollmentPresenter.Mode.Waiting:
-                _enrollmentDescription.SetText("Connect your iPhone to Gesher over Bluetooth.");
-                _enrollmentDetail.SetLabel("Only one iPhone can be registered to this computer.");
-                AddEnrollmentButton("Connect phone", suggested: true, OnConnectClickedAsync);
+                _enrollmentDescription.SetText(UiText.T("enroll.waiting_desc"));
+                _enrollmentDetail.SetLabel(UiText.T("enroll.waiting_detail"));
+                AddEnrollmentButton(UiText.T("action.connect_phone"), suggested: true, OnConnectClickedAsync);
                 break;
             case EnrollmentPresenter.Mode.Consent:
                 _enrollmentDescription.SetText(UiText.T("enroll.review"));
@@ -1283,22 +1340,22 @@ public sealed class MainWindowController : IAsyncDisposable
                 AddEnrollmentButton(UiText.T("action.continue"), suggested: true, OnAcceptConsentClickedAsync);
                 break;
             case EnrollmentPresenter.Mode.PairingWindow:
-                _enrollmentDescription.SetText("Use the name and code below on your iPhone.");
+                _enrollmentDescription.SetText(UiText.T("enroll.pairing_desc"));
                 _enrollmentDetail.SetLabel(EnrollmentPresenter.PairingInstructions(_state));
-                _enrollmentName.SetLabel(_state.TemporaryAdapterName ?? "Gesher");
+                _enrollmentName.SetLabel(_state.TemporaryAdapterName ?? UiText.T("app.name"));
                 _enrollmentName.Visible = true;
                 _enrollmentCode.SetLabel(EnrollmentPresenter.FormatSessionCode(_state.SessionCode));
                 _enrollmentCode.Visible = true;
                 UpdateEnrollmentTimerLabel();
                 _enrollmentTimer.Visible = true;
-                AddEnrollmentButton("Cancel pairing", suggested: false, OnCancelEnrollmentClickedAsync);
+                AddEnrollmentButton(UiText.T("enroll.cancel"), suggested: false, OnCancelEnrollmentClickedAsync);
                 EnsureEnrollmentTimer();
                 break;
             case EnrollmentPresenter.Mode.ConfirmDevice:
                 _enrollmentDescription.SetText(_state.PendingDisplayName ?? "iPhone");
                 _enrollmentDetail.SetLabel(EnrollmentPresenter.ConfirmBody(_state));
-                AddEnrollmentButton("Reject", suggested: false, OnRejectDeviceClickedAsync, destructive: true);
-                AddEnrollmentButton("Confirm", suggested: true, OnConfirmDeviceClickedAsync);
+                AddEnrollmentButton(UiText.T("enroll.reject"), suggested: false, OnRejectDeviceClickedAsync, destructive: true);
+                AddEnrollmentButton(UiText.T("enroll.accept"), suggested: true, OnConfirmDeviceClickedAsync);
                 break;
         }
 
@@ -1550,32 +1607,24 @@ public sealed class MainWindowController : IAsyncDisposable
 
     private void ConfigureAccessibility()
     {
-        A11y.Name(_window, UiText.T("app.name"), Gtk.AccessibleRole.Application);
-        A11y.Name(_connectButton, UiText.T("action.connect_phone"), Gtk.AccessibleRole.Button);
-        A11y.Name(_phoneActions, UiText.T("action.disconnect"), Gtk.AccessibleRole.Button);
         A11y.Name(_appFilter, UiText.T("a11y.filter"), Gtk.AccessibleRole.ComboBox);
         A11y.Name(_notificationsList, UiText.T("a11y.notifications_list"), Gtk.AccessibleRole.List);
         A11y.Name(_messagesList, UiText.T("a11y.messages_list"), Gtk.AccessibleRole.List);
         A11y.Name(_threadList, UiText.T("a11y.thread_list"), Gtk.AccessibleRole.List);
-        A11y.Name(_threadReplyButton, UiText.T("msg.reply"), Gtk.AccessibleRole.Button);
-        A11y.Name(_threadDeleteButton, UiText.T("msg.delete"), Gtk.AccessibleRole.Button);
+        A11y.IconButton(_threadReplyButton, UiText.T("msg.reply"));
+        A11y.IconButton(_threadDeleteButton, UiText.T("msg.delete"));
         A11y.Name(_contactsList, UiText.T("a11y.contacts_list"), Gtk.AccessibleRole.List);
         A11y.Name(_contactsSearch, UiText.T("a11y.contacts_search"), Gtk.AccessibleRole.SearchBox);
-        A11y.Name(_statusTitle, UiText.T("a11y.tab_status"), Gtk.AccessibleRole.Status);
-        A11y.Name(_statusConnection, UiText.T("a11y.tab_status"), Gtk.AccessibleRole.Status);
-        A11y.Name(_answerButton, CallScreenPresenter.AnswerLabel, Gtk.AccessibleRole.Button);
-        A11y.Name(_declineButton, UiText.T("a11y.call_decline"), Gtk.AccessibleRole.Button);
-        A11y.Name(_minimizeCallButton, UiText.T("a11y.call_minimize"), Gtk.AccessibleRole.Button);
+        A11y.Describe(_statusTitle, UiText.T("a11y.tab_status"), Gtk.AccessibleRole.Status);
+        A11y.Describe(_statusConnection, UiText.T("a11y.tab_status"), Gtk.AccessibleRole.Status);
+        A11y.Describe(_minimizeCallButton, UiText.T("a11y.call_minimize"), Gtk.AccessibleRole.Button);
         A11y.Name(_callBannerOpenButton, UiText.T("call.show"), Gtk.AccessibleRole.Button);
-        A11y.Name(_callBannerHangupButton, UiText.T("call.hang_up"), Gtk.AccessibleRole.Button);
         A11y.Name(_callBannerRevealer, UiText.T("a11y.call_banner"), Gtk.AccessibleRole.Group);
         A11y.Name(_callPage, UiText.T("a11y.call_screen"), Gtk.AccessibleRole.Dialog);
         A11y.Name(_enrollmentPage, UiText.T("a11y.enrollment"), Gtk.AccessibleRole.Dialog);
-        A11y.Name(_enrollmentName, UiText.T("a11y.adapter_name"), Gtk.AccessibleRole.Label);
-        A11y.Name(_enrollmentCode, UiText.T("a11y.session_code"), Gtk.AccessibleRole.Label);
+        A11y.Describe(_enrollmentName, UiText.T("a11y.adapter_name"), Gtk.AccessibleRole.Label);
+        A11y.Describe(_enrollmentCode, UiText.T("a11y.session_code"), Gtk.AccessibleRole.Label);
         _viewStack.AccessibleRole = Gtk.AccessibleRole.Group;
-        _switcherTitle.TooltipText = UiText.T("a11y.tabs");
-        _switcherTitle.HasTooltip = true;
     }
 
     private void InstallShortcuts()
@@ -2453,14 +2502,14 @@ public sealed class MainWindowController : IAsyncDisposable
                 muted ? "audio-volume-high-symbolic" : "audio-volume-muted-symbolic");
             mute.AddCssClass("flat");
             mute.SetValign(Gtk.Align.Center);
-            mute.SetTooltipText(muted ? UiText.T("feed.unmute_app") : UiText.T("feed.mute_app"));
+            A11y.IconButton(mute, muted ? UiText.T("feed.unmute_app") : UiText.T("feed.mute_app"));
             mute.Sensitive = !string.IsNullOrWhiteSpace(appId);
             mute.OnClicked += (_, _) => _ = SetAppMutedAsync(appId, !muted);
 
             Gtk.Button dismiss = Gtk.Button.NewFromIconName("window-close-symbolic");
             dismiss.AddCssClass("flat");
             dismiss.SetValign(Gtk.Align.Center);
-            dismiss.SetTooltipText(UiText.T("feed.dismiss"));
+            A11y.IconButton(dismiss, UiText.T("feed.dismiss"));
             uint uid = item.Uid;
             dismiss.OnClicked += (_, _) => _ = OnDismissNotificationAsync(uid);
             row.AddSuffix(mute);
@@ -2624,7 +2673,7 @@ public sealed class MainWindowController : IAsyncDisposable
         }
         catch (Exception)
         {
-            _statusConnection.SetText("Could not connect.\nIs the phone nearby and the daemon running?");
+            _statusConnection.SetText(UiText.T("error.connect"));
             _phoneActions.Sensitive = true;
         }
     }
@@ -2643,7 +2692,7 @@ public sealed class MainWindowController : IAsyncDisposable
         }
         catch (Exception)
         {
-            _statusConnection.SetText("Could not disconnect.\nIs the daemon running?");
+            _statusConnection.SetText(UiText.T("error.disconnect"));
             _phoneActions.Sensitive = true;
         }
     }
@@ -2698,7 +2747,7 @@ public sealed class MainWindowController : IAsyncDisposable
         }
         catch (Exception)
         {
-            _statusConnection.SetText("Could not forget phone.\nIs the daemon running?");
+            _statusConnection.SetText(UiText.T("error.forget"));
             if (_state is not null)
             {
                 _phoneActions.Sensitive = SessionPhoneActionsPresenter.IsRegistered(_state);
@@ -2745,7 +2794,7 @@ public sealed class MainWindowController : IAsyncDisposable
         catch (Exception)
         {
             _busyEnrollmentAction = false;
-            _enrollmentDetail.SetLabel("Could not talk to the daemon. Is Gesher.Daemon running?");
+            _enrollmentDetail.SetLabel(UiText.T("error.service"));
             RenderEnrollment();
         }
     }
@@ -2761,7 +2810,11 @@ public sealed class MainWindowController : IAsyncDisposable
         RenderCall();
         try
         {
-            _ = await _client.AnswerCallAsync(CancellationToken.None);
+            if (!await _client.AnswerCallAsync(CancellationToken.None))
+            {
+                _busyCallAction = false;
+                RenderCall();
+            }
         }
         catch (Exception)
         {
@@ -2784,7 +2837,11 @@ public sealed class MainWindowController : IAsyncDisposable
         RenderCall();
         try
         {
-            _ = await _client.RejectCallAsync(CancellationToken.None);
+            if (!await _client.RejectCallAsync(CancellationToken.None))
+            {
+                _busyCallAction = false;
+                RenderCall();
+            }
         }
         catch (Exception)
         {

@@ -2,17 +2,39 @@ namespace Gesher.App.Ui;
 
 public static class A11y
 {
-    public static void Name(Gtk.Widget widget, string name, Gtk.AccessibleRole? role = null)
+    /// <summary>Sets the name a screen reader speaks. Only for widgets without visible text.</summary>
+    public static void Name(Gtk.Widget widget, string name, Gtk.AccessibleRole? role = null) =>
+        Update(widget, Gtk.AccessibleProperty.Label, name, role);
+
+    /// <summary>Adds spoken context and keeps the visible text as the name.</summary>
+    public static void Describe(Gtk.Widget widget, string description, Gtk.AccessibleRole? role = null) =>
+        Update(widget, Gtk.AccessibleProperty.Description, description, role);
+
+    /// <summary>Names a button that shows only an icon, for screen readers and on hover.</summary>
+    public static void IconButton(Gtk.Widget button, string name)
+    {
+        Name(button, name);
+        button.SetTooltipText(name);
+    }
+
+    private static void Update(
+        Gtk.Widget widget,
+        Gtk.AccessibleProperty property,
+        string text,
+        Gtk.AccessibleRole? role)
     {
         ArgumentNullException.ThrowIfNull(widget);
-        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        ArgumentException.ThrowIfNullOrWhiteSpace(text);
         if (role is not null)
         {
             widget.AccessibleRole = role.Value;
         }
 
-        widget.TooltipText = name;
-        widget.HasTooltip = true;
+        // GirCore 0.8.1 exposes this GTK call only in its Internal namespace.
+        using GObject.Value value = new(text);
+        using GObject.Internal.ValueArray2Handle values = GObject.Internal.ValueArray2OwnedHandle.Create([value]);
+        Gtk.Internal.Accessible.UpdateProperty(widget.Handle.DangerousGetHandle(), 1, [property], values);
+        GC.KeepAlive(widget);
     }
 
     public static void Announce(Gtk.Widget widget, string message, Gtk.AccessibleAnnouncementPriority priority)

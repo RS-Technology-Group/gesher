@@ -6,6 +6,7 @@ namespace Gesher.App.DBus;
 public sealed class SessionDBusClient : IAsyncDisposable
 {
     private readonly DBusConnection _connection;
+    private IDisposable? _ownerSubscription;
     private IDisposable? _stateSubscription;
     private IDisposable? _callSubscription;
     private IDisposable? _notificationSubscription;
@@ -16,6 +17,9 @@ public sealed class SessionDBusClient : IAsyncDisposable
     {
         _connection = new DBusConnection(DBusAddress.Session!);
     }
+
+    /// <summary>True when the service appears on the bus, false when it goes away.</summary>
+    public event Action<bool>? ServiceAvailabilityChanged;
 
     public event Action<SessionStateDto>? StateChanged;
 
@@ -40,6 +44,33 @@ public sealed class SessionDBusClient : IAsyncDisposable
     public async Task StartWatchingAsync(CancellationToken cancellationToken)
     {
         await ConnectAsync(cancellationToken);
+        _ownerSubscription ??= await _connection.AddMatchAsync(
+            new MatchRule
+            {
+                Type = MessageType.Signal,
+                Sender = "org.freedesktop.DBus",
+                Interface = "org.freedesktop.DBus",
+                Member = "NameOwnerChanged",
+                Arg0 = SessionDBusNames.Service
+            },
+            static (Message message, object? _) =>
+            {
+                Reader reader = message.GetBodyReader();
+                _ = reader.ReadString();
+                _ = reader.ReadString();
+                return reader.ReadString();
+            },
+            owner =>
+            {
+                if (owner.HasValue)
+                {
+                    ServiceAvailabilityChanged?.Invoke(owner.Value.Length > 0);
+                }
+            },
+            false,
+            ObserverFlags.None,
+            null);
+
         _stateSubscription ??= await _connection.AddMatchAsync(
             new MatchRule
             {
@@ -587,6 +618,7 @@ public sealed class SessionDBusClient : IAsyncDisposable
     public ValueTask DisposeAsync()
     {
         _stateSubscription?.Dispose();
+        _ownerSubscription?.Dispose();
         _callSubscription?.Dispose();
         _notificationSubscription?.Dispose();
         _messageSubscription?.Dispose();
