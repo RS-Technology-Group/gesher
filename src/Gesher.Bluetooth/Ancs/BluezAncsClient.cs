@@ -39,7 +39,11 @@ public sealed class BluezAncsClient : IAncsClient, IAsyncDisposable
     private string? _notificationSourcePath;
     private string? _controlPointPath;
     private string? _dataSourcePath;
-    private bool _started;
+    private readonly SemaphoreSlim _lifecycle = new(1, 1);
+    private readonly SemaphoreSlim _attributeWrites = new(1, 1);
+    private volatile bool _started;
+    private volatile bool _receiving;
+    private int _generation;
 
     public bool IsStarted => _started;
 
@@ -57,6 +61,25 @@ public sealed class BluezAncsClient : IAncsClient, IAsyncDisposable
 
     public async Task StartAsync(CancellationToken cancellationToken)
     {
+        await _lifecycle.WaitAsync(cancellationToken);
+        try
+        {
+            await StopCoreAsync();
+            await StartCoreAsync(cancellationToken);
+        }
+        catch
+        {
+            await StopCoreAsync();
+            throw;
+        }
+        finally
+        {
+            _lifecycle.Release();
+        }
+    }
+
+    private async Task StartCoreAsync(CancellationToken cancellationToken)
+    {
         cancellationToken.ThrowIfCancellationRequested();
         PhoneRegistration? registration = _registry.Current;
         if (registration is null)
@@ -64,7 +87,6 @@ public sealed class BluezAncsClient : IAncsClient, IAsyncDisposable
             return;
         }
 
-        await StopAsync(cancellationToken);
         string? devicePath = await FindDevicePathAsync(registration.DeviceId);
         if (devicePath is null)
         {
@@ -114,12 +136,8 @@ public sealed class BluezAncsClient : IAncsClient, IAsyncDisposable
             ObserverFlags.None,
             null);
 
-        if (!await EnsureNotifyingAsync(paths.NotificationSource, cancellationToken) ||
-            !await EnsureNotifyingAsync(paths.DataSource, cancellationToken))
-        {
-            throw new InvalidOperationException("ANCS StartNotify did not enable notifications.");
-        }
-
+        await SubscribeAsync(paths.DataSource, paths.NotificationSource,
+            StartNotifyAsync, IsNotifyingAsync, () => _receiving = true, cancellationToken);
         _started = true;
     }
 
@@ -158,6 +176,21 @@ public sealed class BluezAncsClient : IAncsClient, IAsyncDisposable
     public async Task StopAsync(CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
+        await _lifecycle.WaitAsync(cancellationToken);
+        try
+        {
+            await StopCoreAsync();
+        }
+        finally
+        {
+            _lifecycle.Release();
+        }
+    }
+
+    private async Task StopCoreAsync()
+    {
+        _receiving = false;
+        Interlocked.Increment(ref _generation);
         _subscription?.Dispose();
         _subscription = null;
         string? ns;
@@ -227,7 +260,7 @@ public sealed class BluezAncsClient : IAncsClient, IAsyncDisposable
 
     private void HandleValueChanged(ValueChangedSignal signal)
     {
-        if (!_started ||
+        if (!_receiving ||
             !string.Equals(signal.InterfaceName, GattCharacteristicInterface, StringComparison.Ordinal))
         {
             return;
@@ -284,15 +317,30 @@ public sealed class BluezAncsClient : IAncsClient, IAsyncDisposable
         }
 
         _pendingEvents[uid] = (categoryId, (eventFlags & AncsEventParser.FlagPreExisting) != 0);
-        _attributeBuffers[uid] = [];
+        List<byte> request = [];
+        _attributeBuffers[uid] = request;
+        // BlueZ may reject concurrent control point writes during the initial replay.
+        await _attributeWrites.WaitAsync();
         try
         {
+            if (!_receiving || !_attributeBuffers.TryGetValue(uid, out var current) ||
+                !ReferenceEquals(current, request))
+            {
+                return;
+            }
+
             await WriteValueAsync(controlPointPath, AncsCommands.BuildGetNotificationAttributes(uid));
         }
         catch (DBusExceptionBase)
         {
-            _attributeBuffers.TryRemove(uid, out _);
-            _pendingEvents.TryRemove(uid, out _);
+            if (_attributeBuffers.TryRemove(new(uid, request)))
+            {
+                _pendingEvents.TryRemove(uid, out _);
+            }
+        }
+        finally
+        {
+            _attributeWrites.Release();
         }
     }
 
@@ -319,6 +367,11 @@ public sealed class BluezAncsClient : IAncsClient, IAsyncDisposable
             KeyValuePair<uint, List<byte>>? open = null;
             foreach (KeyValuePair<uint, List<byte>> pair in _attributeBuffers)
             {
+                if (pair.Value.Count == 0)
+                {
+                    continue;
+                }
+
                 open = pair;
                 break;
             }
@@ -488,10 +541,10 @@ public sealed class BluezAncsClient : IAncsClient, IAsyncDisposable
         return controlPoint is null || string.IsNullOrWhiteSpace(app) || app.Contains('\0') ||
                _notifications.Apps.HasPhoneName(app)
             ? null
-            : _nameQueries.GetOrAdd(app, id => QueryAppNameAsync(id, controlPoint));
+            : _nameQueries.GetOrAdd(app, id => QueryAppNameAsync(id, controlPoint, Volatile.Read(ref _generation)));
     }
 
-    private async Task QueryAppNameAsync(string app, string controlPoint)
+    private async Task QueryAppNameAsync(string app, string controlPoint, int generation)
     {
         await _nameGate.WaitAsync();
         TaskCompletionSource done = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -503,7 +556,20 @@ public sealed class BluezAncsClient : IAncsClient, IAsyncDisposable
                 _nameQuery = (app, done);
             }
 
-            await WriteValueAsync(controlPoint, AncsCommands.BuildGetAppAttributes(app));
+            await _attributeWrites.WaitAsync();
+            try
+            {
+                if (!_receiving || generation != Volatile.Read(ref _generation))
+                {
+                    return;
+                }
+
+                await WriteValueAsync(controlPoint, AncsCommands.BuildGetAppAttributes(app));
+            }
+            finally
+            {
+                _attributeWrites.Release();
+            }
             await Task.WhenAny(done.Task, Task.Delay(NameTimeout));
         }
         catch (Exception)
@@ -661,32 +727,47 @@ public sealed class BluezAncsClient : IAncsClient, IAsyncDisposable
         }
     }
 
-    private async Task<bool> EnsureNotifyingAsync(string path, CancellationToken cancellationToken)
+    internal static async Task SubscribeAsync(
+        string dataSource, string notificationSource,
+        Func<string, Task> startNotify, Func<string, Task<bool>> isNotifying,
+        Action beginReceiving, CancellationToken cancellationToken)
     {
-        for (int attempt = 0; attempt < 8; attempt++)
+        // The phone can replay alerts before StartNotify returns. Prepare the response channel first.
+        await SubscribeChannelAsync(dataSource);
+        cancellationToken.ThrowIfCancellationRequested();
+        beginReceiving();
+        await SubscribeChannelAsync(notificationSource);
+
+        async Task SubscribeChannelAsync(string path)
         {
-            cancellationToken.ThrowIfCancellationRequested();
-            if (await IsNotifyingAsync(path))
+            // Notifying is shared across BlueZ clients. Only a successful request establishes our session.
+            for (int attempt = 0; ; attempt++)
             {
-                return true;
+                cancellationToken.ThrowIfCancellationRequested();
+                try
+                {
+                    await startNotify(path);
+                    break;
+                }
+                catch (DBusExceptionBase) when (attempt < 7)
+                {
+                    await Task.Delay(250, cancellationToken);
+                }
             }
 
-            try
+            for (int attempt = 0; attempt < 8; attempt++)
             {
-                await StartNotifyAsync(path);
-            }
-            catch (DBusExceptionBase)
-            {
+                cancellationToken.ThrowIfCancellationRequested();
+                if (await isNotifying(path))
+                {
+                    return;
+                }
+
+                await Task.Delay(250, cancellationToken);
             }
 
-            await Task.Delay(TimeSpan.FromMilliseconds(250), cancellationToken);
-            if (await IsNotifyingAsync(path))
-            {
-                return true;
-            }
+            throw new InvalidOperationException("ANCS StartNotify did not enable notifications.");
         }
-
-        return false;
     }
 
     private async Task<bool> TryConnectProfileAsync(string devicePath, string uuid)
