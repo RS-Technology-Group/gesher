@@ -48,13 +48,13 @@ Evidências de CI:
 
 P0 = bloqueador de publicação. P1 = tratar antes da decisão de lançamento ou formalizar risco residual. Não são classificações CVSS nem alegação de exploração confirmada.
 
-**Revisão de 27/12/2026** na branch `feat/remove-custom-app-icons`, commit `0d733f5`. Implementado indica código presente na branch. A validação em hardware, a integração na `main` e a autorização de publicação são etapas separadas. Consulte as [evidências e PRs](project-status.md#branches-e-prs).
+**Revisão de 27/12/2026** na branch `feat/remove-custom-app-icons`, commit `380f6d9`. Implementado indica código presente na branch. A validação em hardware, a integração na `main` e a autorização de publicação são etapas separadas. Consulte as [evidências e PRs](project-status.md#branches-e-prs).
 
 Atualize a coluna Estado e a lista de cada GS ao concluir uma etapa. Marque somente o que tiver evidência e mantenha os critérios de publicação na seção 5 separados.
 
 | ID | Prioridade | Achado | Fase | Estado |
 |---|---|---|---|---|
-| GS-001 | P0 | Identificadores pessoais em código e histórico | 1 + gate final | Limpeza aplicada, refs internas pendentes |
+| GS-001 | P0 | Identificadores pessoais em código e histórico | 1 + gate final | Encerrado por aceitação de risco |
 | GS-002 | P0 | Transferências OBEX usam arquivos temporários de conteúdo sensível | 2 | Implementado |
 | GS-003 | P0 | Verificação de tela bloqueada falha aberta | 2 | Implementado |
 | GS-004 | P0 | CI, mutação e CodeQL falham; auditoria de dependências pode falhar aberta | 1 | CI corrigido |
@@ -68,6 +68,10 @@ Atualize a coluna Estado e a lista de cada GS ao concluir uma etapa. Marque some
 | GS-012 | P1 | Abrir o Gesher na tela correspondente ao clicar em uma notificação | 3 + 4 | Implementado localmente |
 | GS-013 | P1 | Identidade visual, consistência das telas e acessibilidade | 3 + 4 | Implementado |
 | GS-014 | P1 | Nome e ícone do aplicativo de origem nas notificações | 3 + 4 | Implementado |
+| GS-015 | P1 | Integração e estabilização da versão | 3 | Em andamento |
+| GS-016 | P1 | Validação em hardware e beta fechado | 4 | Planejado |
+| GS-017 | P1 | Apresentação pública do Gesher e da RS Technology Group | 5 | Planejado |
+| GS-018 | P1 | Lançamento e distribuição | 5 | Aguardando GO |
 
 ### GS-001: higiene de código e histórico
 
@@ -76,7 +80,8 @@ Atualize a coluna Estado e a lista de cada GS ao concluir uma etapa. Marque some
 - [x] Obter aprovação para a reescrita, verificar backup durável e atualizar branches e tag no mesmo repositório.
 - [x] Retirar o pacote antigo e o checksum correspondente da release privada com autorização.
 - [x] Validar o clone padrão, a tag e as branches. Auditar as refs de PRs separadamente.
-- [ ] Tratar o histórico antigo em `refs/pull/1/head`, o e-mail nos merges de teste dos PRs #2 a #12 e o acesso aos SHAs antigos. Repetir a auditoria antes da publicação.
+- [x] Registrar a [aceitação explícita do risco residual](project-status.md#gs-001-limpeza-do-histórico) pelo proprietário em 27/12/2026. O aceite cobre os identificadores Bluetooth, nomes de aparelhos e caminhos locais do histórico do PR #1 e o e-mail pessoal nos merges de teste dos PRs #2 a #13. Não cobre novos achados, segredos ou dados de terceiros.
+
 
 Evidências: scripts/configure-ancs-ble.sh:49,51; scripts/capture-call-audio.sh:4; scripts/watch-call.sh:5; docs/roadmap.md:94,101,104,109; tests/Gesher.Core.Tests/coverage/gate-.json; alguns fixtures de testes.
 
@@ -301,6 +306,34 @@ Mostrar o mesmo nome e ícone do aplicativo de origem nos banners do GNOME e na 
 
 Validar com dados fictícios o caso OneFootball, um aplicativo desconhecido, a ausência de nome ou ícone e dois aplicativos com o mesmo nome personalizado. Conferir a persistência após reinício, o silenciamento, a ocultação de prévias e a consistência entre o GNOME e o Gesher.
 
+### GS-015: Release Integration & Stabilization
+
+- [x] Conferir as bases e a ancestralidade dos PRs #2 a #13. Em 27/12/2026 os 12 estavam em rascunho, sem conflitos, com o PR #13 em `380f6d9`.
+- [x] Conferir os checks dos PRs #2 a #13 nas bases originais. Todos os checks exibidos passaram e nenhuma conversa de revisão ficou pendente em 27/12/2026.
+- [ ] Após autorização, integrar em ordem crescente. Apontar o próximo PR para `main` após integrar sua base, revisar o diff e aguardar os checks da nova base. Preservar a ancestralidade e conferir a árvore final.
+- [ ] Confirmar a versão candidata. A proposta é 0.2.0. Sincronizar `Directory.Build.props`, `packaging/debian/changelog` e `CHANGELOG.md` em PR próprio.
+- [ ] Na revisão integrada, repetir restore bloqueado, build Release, testes, cobertura, mutação, CodeQL, varredura de segredos e validação do pacote. Seguir [releasing.md](releasing.md) e registrar SHA e checksum da candidata a testar.
+
+### GS-016: Hardware Validation & Closed Beta
+
+- [ ] Executar [smoke em Ubuntu GNOME limpo](vm-smoke.md) e [checklist de hardware](hardware-security-checklist.md) sobre a candidata identificada no GS-015. Usar dados sintéticos e obter autorização antes de operar dispositivos.
+- [ ] Validar MAP/PBAP, limpeza após interrupção, tela bloqueada, diagnósticos, AppArmor, chamadas, revogação de permissões e segundo telefone. Repetir os fluxos dos GS-011 a GS-014.
+- [ ] Registrar resultados por ambiente em [compatibility.md](compatibility.md) e concluir o [roteiro de acessibilidade](a11y-manual.md).
+- [ ] Conduzir beta fechado com 3 a 5 participantes. Registrar regressões, correções e retestes. Documentar a revisão externa ou a pendência avaliada para a versão experimental. A revisão é obrigatória antes da 1.0.
+
+### GS-017: Public Repository & Brand Presentation
+
+- [ ] Revisar README em inglês, instalação, limites de privacidade, compatibilidade e instruções de verificação. Conferir links, badges e versões contra a candidata.
+- [ ] Preparar banner, capturas e demonstração com dados fictícios. Identificar a RS Technology Group e incluir o site institucional.
+- [ ] Conferir licença, autoria, avisos de terceiros, uso de marcas e disponibilidade do nome. Preparar descrição, tópicos e materiais de divulgação sem publicá-los.
+
+### GS-018: Public Launch & Distribution
+
+- [ ] Conferir os critérios da seção 5, a [governança](governance.md) e o canal privado de vulnerabilidades. Auditar novamente as referências e os artefatos da candidata. Tratar qualquer exposição fora do aceite do GS-001.
+- [ ] Validar a tag e o pacote testado no GS-016, os dois SBOMs, os dados do build, os checksums e a assinatura do proprietário. Disponibilizar a impressão digital também fora do GitHub.
+- [ ] Registrar o GO explícito. Com autorizações separadas, alterar a visibilidade, conferir as proteções da `main` e publicar a versão experimental como pre-release.
+- [ ] Verificar o download público e a assinatura em ambiente limpo antes da divulgação autorizada nos canais da RS Technology Group.
+
 ## 4. Ordem de execução e estratégia de branches
 
 ### Fase 1: higiene e CI
@@ -326,7 +359,7 @@ Branch sugerida: fix/privacy-and-security-hardening
 
 Branch sugerida: chore/release-packaging-hardening
 
-- GS-007, GS-008 e GS-009 (hardening).
+- GS-007, GS-008 e GS-009 (hardening). Consolidar a candidata no GS-015.
 - Implementar GS-011 em branch separada do hardening.
 - Implementar a abertura do Gesher pelo clique nas notificações (GS-012).
 - Documentar as diretrizes visuais e alinhar ícones, telas e textos (GS-013).
@@ -339,13 +372,13 @@ Branch sugerida: chore/release-packaging-hardening
 - Validar os destinos e a privacidade dos cliques nas notificações do GS-012 no GNOME.
 - Validar temas, escalas, idiomas e acessibilidade no GNOME (GS-013).
 - Conferir nomes, ícones e preferências por aplicativo no GNOME e no Gesher (GS-014).
-- Smoke em VM limpa, testes controlados em hardware real e beta fechado.
+- Consolidar as evidências de VM, hardware e beta fechado no GS-016.
 - Registrar evidências e revisão externa conforme critérios acordados.
 - Não iniciar ações no telefone ou dispositivos do usuário sem consentimento.
 
 ### Fase 5: decisão GO/NO-GO e publicação
 
-- GS-001 (histórico final), GS-010, revisão de todas as pendências.
+- Conferir o escopo do aceite do GS-001 e a governança do GS-010. Preparar a apresentação no GS-017 e executar o lançamento no GS-018.
 - Validar licença, autoria e notices das dependências e assets; nenhum uso indevido de marcas. Nome Gesher ainda provisório, verificações de marca e domínio pendentes.
 - Preparar README público em inglês, captura de tela com dados fictícios, quickstart, matriz de compatibilidade, release notes, tópico/descrição e materiais para o Muse.
 - Somente após GO explicitamente autorizado: alterar visibilidade, publicar release e divulgar, em passos separados e verificáveis.
@@ -353,7 +386,7 @@ Branch sugerida: chore/release-packaging-hardening
 ## 5. Gates para decisão GO
 
 - [ ] Todos os GS-001 a GS-004 resolvidos e validados.
-- [ ] Identificadores pessoais e segredos ausentes das áreas auditadas, inclusive refs/artefatos a serem expostos; histórico tratado ou decisão documentada.
+- [ ] Reauditar refs e artefatos finais. Confirmar ausência de segredos e de identificadores pessoais fora do escopo aceito no GS-001.
 - [ ] CI e mutação verdes; CodeQL validado ou plano equivalente explicitamente aceito para transição privada/pública.
 - [ ] Nenhum achado crítico/alto aberto sem resolução aprovada; revisão externa e escopo de release experimental claramente informados.
 - [ ] Comportamento de privacidade consistente com documentação, inclusive temporários e bloqueio de tela.
